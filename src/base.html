@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Linjamaa • Särkilahti</title>
+<style>
+:root{--ink:#172731;--deep:#11222fee;--yellow:#ffcc4c;--edge:#ffffff26;--muted:#a9bfce;--soft:#ecf0f2;--shadow:0 6px 24px #0f233230,0 1px 3px #16252a24;--g:18px}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;font:14px/1.4 "Segoe UI",Arial,sans-serif;color:var(--ink);background:#8bb4d3;user-select:none;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2;font-weight:600;transition:background .12s,transform .12s}button:active{transform:translateY(1px)}button:disabled{opacity:.36;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #0091cc;outline-offset:2px}svg{display:block;width:21px;height:21px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#view{display:block;touch-action:none;width:100%;height:100%;outline:0;cursor:grab}#hud{position:absolute;inset:0;pointer-events:none}#hud>*{pointer-events:auto;position:absolute}#hud.off{display:none}
+[hidden]{display:none!important}.glass{background:var(--deep);color:#fff;border:1px solid var(--edge);border-radius:13px;backdrop-filter:blur(16px);box-shadow:var(--shadow)}.paper{background:#fbfcfcf7;border:1px solid #ffffffbf;backdrop-filter:blur(15px);border-radius:14px;box-shadow:var(--shadow)}
+#top,#finance{display:flex;align-items:center;height:56px;gap:13px;padding:8px 14px;top:var(--g)}#top{left:var(--g)}#finance{right:var(--g)}.logotype{display:flex;gap:9px;align-items:center;font-size:17px;font-weight:850;letter-spacing:1.45px}.logotype svg{width:29px;height:32px;stroke:var(--yellow);stroke-width:1.7}.split{width:1px;height:26px;background:#ffffff30;flex:none}.district{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}.district svg{color:#c7dce5;width:16px}
+#date{font-size:13px;white-space:nowrap;font-weight:600}.clock{display:flex;align-items:center;gap:3px}.clock button{border-radius:6px;width:30px;height:30px;font-size:13px}#top .clock button.on{background:#ffcf56;color:var(--ink)}.clock svg{width:15px}.stat{display:grid;line-height:1.23;white-space:nowrap;font-variant-numeric:tabular-nums}.stat strong{font-size:16px;font-weight:700;letter-spacing:.1px}.stat small,.kicker{color:#a7becd;font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase}.stat #gain{color:#a5e8b3;font-size:11.5px;letter-spacing:0;text-transform:none}.ic{width:34px;height:34px;border-radius:8px;flex:none}.glass button:not(.chosen):not(:disabled):hover{background:#ffffff22}.paper .ic:hover{background:#e8eef0}
+#task{top:calc(var(--g) + 67px);left:var(--g);width:280px;text-align:left;padding:13px 15px}.row{display:flex;align-items:center;gap:8px}.spread{justify-content:space-between}.grow{flex:1}.kicker{color:#627380}.kicker.gold{color:var(--yellow)}#task strong{font-size:14px;display:block;margin:5px 0 3px}#taskText{font-size:12px;color:#d4e4eb;line-height:1.45}#reward{font-size:12px;color:var(--yellow);font-weight:700}#progress{height:4px;border-radius:5px;background:#ffffff29;overflow:hidden;flex:1}#progress i{display:block;background:var(--yellow);height:100%;transition:width .25s}#taskFoot{font-size:11px;color:#d6e5ec;margin-top:8px}#fold{width:22px;height:22px}#fold svg{width:16px}#task.folded #fold{transform:rotate(180deg)}#task.folded #taskBody{display:none}
+#nav{right:var(--g);top:calc(68px + var(--g));display:flex;flex-direction:column;align-items:center;gap:8px}#north{height:56px;width:56px;display:block;border-radius:50%;position:relative}#north svg{width:100%;height:100%;stroke:none}#north:before{content:"";position:absolute;inset:5px;border:1px dashed #ffffff47;border-radius:50%}#viewtools{display:grid;padding:4px;gap:2px}#viewtools button{height:35px;width:36px}#viewtools button.on{color:var(--yellow)}
+#dock{left:50%;bottom:var(--g);transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px 7px;border-radius:16px}#dock .action{gap:4px;border-radius:10px;font-size:11px;flex-direction:column;width:78px;height:57px;color:#dce7ed}#dock .action svg{width:24px;height:24px}#dock .action.chosen{color:#182a36;background:var(--yellow)}#dock .split{height:36px;margin:0 5px}#dock #undo,#dock #redo{width:32px}
+#helptext,#toast{position:absolute;left:50%;transform:translateX(-50%);text-align:center;line-height:1.45;pointer-events:none;white-space:nowrap}#helptext{bottom:calc(80px + var(--g));font-size:12px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;padding:7px 12px;color:white;background:#122231dd;box-shadow:0 2px 6px #0001}#toast{top:13%;max-width:90vw;font-size:13px;background:#122330f5;color:#fff;border-radius:10px;box-shadow:var(--shadow);padding:11px 16px;opacity:0;transition:opacity .15s;white-space:normal;z-index:8}#toast.show{opacity:1}#toast.warn{background:#782e20f2}
+#editor{left:var(--g);bottom:var(--g);width:292px;padding:16px;max-height:calc(100% - 104px);overflow:auto;scrollbar-width:thin}h1,h2,h3,p{margin:0}h2{font-size:19px;font-weight:720;letter-spacing:-.4px;line-height:1.26}#editor h2{margin:2px 0 5px}#editor .ic{margin:-6px -5px 0 0;color:#51616d}#editor .ic svg{width:18px}#inspectInfo{display:flex;gap:12px;margin:12px 0 14px;align-items:center}#outline{width:76px;height:87px;flex:none;display:grid;place-items:center;border-radius:9px;background:linear-gradient(145deg,#deecf4,#eef3f6)}#outline svg{width:72px;height:83px;stroke-width:1.6}#props{line-height:1.65;font-size:12.5px;font-weight:500;overflow-wrap:anywhere}#live{color:#237352;font-weight:650}#live.dead{color:#966422}.plain,.primary,.danger{height:36px;font-size:12.5px;font-weight:650;border-radius:8px;padding:0 13px}.plain{background:#e4ebee}.plain:hover{background:#d7e2e8}.primary{background:var(--yellow);color:#16293a}.primary:hover{background:#ffda77}.danger{background:#a43b25;color:#fff}.plain svg,.primary svg{width:17px}
+#buildInfo label,#buildInfo legend{display:block;color:#546976;font-size:11px;letter-spacing:.35px;font-weight:650;margin:10px 0 4px}#buildInfo select{border:1px solid #cbd6db;background:white;width:100%;height:35px;padding:0 7px;border-radius:7px;font-weight:600;font-size:13px}.switch{display:flex;border-radius:8px;padding:3px;background:#e1e9ee;gap:2px}.switch button{flex:1;min-width:0;font-size:12px;border-radius:6px;padding:8px 0}.switch button.sel{background:white;box-shadow:0 1px 4px #17273125}.switch button:hover{background:#ffffff90}
+#summary{border-top:1px solid #dfe6e9;padding-top:12px;margin-top:13px;font-size:12px;color:#60737d}#price{color:var(--ink);font-size:14px}#span{width:100%;accent-color:#305970;margin:1px 0 0}#descr{font-size:12px;color:#4a6171;margin-top:9px}#apply{width:100%;margin-top:11px}#rot{font-size:12px;margin-top:10px;justify-content:space-between}#rot .plain{height:29px}#rotation{font-variant-numeric:tabular-nums}
+
+#measure{pointer-events:none;position:absolute;max-width:254px;padding:8px 11px;font-size:12px;border-radius:8px;white-space:pre-line;background:#112535ef;box-shadow:var(--shadow);color:white;line-height:1.55;font-weight:600}#measure.bad{background:#882e1dee}#mini{bottom:var(--g);right:var(--g);padding:6px;border-radius:14px}#mini canvas{display:block;width:178px;height:155px;border-radius:9px;cursor:crosshair}#mini .row{padding:4px 5px 0;font-size:11px;color:#c5d5df}#mini .ic{width:24px;height:24px}#mini svg{width:15px}
+#boot{position:fixed;inset:0;background:#112633;display:grid;place-items:center;color:white;z-index:20;text-align:center}#boot b{color:var(--yellow);letter-spacing:3px;font-size:23px}#boot p{margin:12px auto;max-width:480px;line-height:1.7;padding:0 12px}.loading{height:3px;overflow:hidden;border-radius:4px;background:#ffffff20;margin-top:24px}.loading:after{content:"";display:block;width:45%;height:100%;background:var(--yellow);animation:load 1.2s ease-in-out infinite alternate}@keyframes load{to{transform:translateX(130%)}}
+dialog{background:white;border:0;border-radius:16px;box-shadow:0 20px 70px #11273755;padding:22px;width:460px;max-width:94vw;color:var(--ink)}dialog::backdrop{background:#10232e66;backdrop-filter:blur(4px)}dialog p{font-size:13px;margin:12px 0;color:#425969}dialog h3{margin-top:17px;font-size:14px}dialog .keyrow{display:flex;align-items:center;justify-content:space-between;font-size:13px;border-bottom:1px solid #e1e9ed;padding:6px 0}kbd{font:600 11px 'Segoe UI';background:#e8eff2;padding:3px 6px;border-radius:4px}dialog select{padding:6px 12px;border-radius:6px;border:1px solid #c5d1d7}
+@media(max-width:1210px){:root{--g:12px}#editor{width:260px;padding:13px}#dock .action{width:65px}#task{width:260px}#helptext{max-width:48vw}#mini canvas{width:150px;height:135px}}
+@media(max-width:1020px){#editor{bottom:calc(var(--g) + 82px);max-height:calc(100% - 170px)}#helptext{display:none}#mini{bottom:calc(var(--g) + 82px)}.district,.distSplit{display:none}#top,#finance{gap:9px;padding:7px 10px;height:50px}#task,#nav{top:calc(var(--g) + 60px)}}
+@media(max-height:770px){#hud.editing #task{display:none}#editor{padding:12px}#buildInfo label{margin:7px 0 3px}#task{padding:10px 12px}}
+@media(max-width:740px){:root{--g:8px}#top,#finance{height:45px;padding:5px 8px;gap:6px}.logotype{font-size:0;gap:0}.logotype svg{width:23px;height:26px}.stat.dist,#finance .split,#date,#top .split{display:none}.stat strong{font-size:14px}#finance .ic{width:28px}#dock{width:max-content;max-width:calc(100% - 12px);padding:4px;gap:1px}#dock .action{width:15.5vw;max-width:64px;font-size:10px;height:51px}#dock .action svg{height:20px}#redo,#dock .split{display:none}#editor{bottom:73px;width:min(254px,75vw);max-height:calc(100% - 141px)}#task{top:60px;width:232px}#nav{top:60px}#mini{bottom:73px}#north{width:44px;height:44px}#toast{top:63px}#viewtools button{height:32px;width:32px}}
+@media(max-height:560px){#task{display:none}#viewtools button{height:30px}#nav{gap:4px}#helptext{display:none}}
+#hiddenTip{position:absolute;bottom:15px;right:15px;background:#152a38e8;color:#fff;padding:9px 14px;border-radius:10px;font-size:12px;transition:opacity .3s}#hiddenTip.faded:not(:hover){opacity:.14}
+#hud #helptext,#hud #toast,#hud #measure{pointer-events:none}
+#hud .paper button:disabled{opacity:.5}
+#upgrade{display:flex;width:100%;margin-top:8px;font-size:12px;background:transparent;border:1px solid #c9d6db;height:31px}
+#upgrade:hover{background:#e5ecee}
+@media(max-height:500px){#inspectInfo{margin:8px 0}#outline{height:74px}#outline svg{height:72px}#upgrade{font-size:11.5px}}
+@media(max-width:1020px){#task:has(+ #nav){max-width:245px}}
+#hud #points{inset:0;width:100%;height:100%;pointer-events:none}
+#hud #hintmini{display:none;pointer-events:none}
+@media(min-width:741px) and (max-height:640px){
+ #dock .action{height:48px;min-width:64px;font-size:10px;gap:2px}
+ #dock .action svg{height:21px}
+ #dock{padding:4px 5px}
+ #editor{bottom:var(--g);width:260px;max-height:calc(100% - 84px)}
+ #editor h2{font-size:17px;margin:0 0 4px}
+ #editor .ic{width:26px;height:26px}
+ #editor select{font-size:12px;height:29px}
+ #buildInfo label{margin:0;font-size:11px}
+ #buildInfo>div:not(#summary,#rot,#descr,#spanbox){display:grid;grid-template-columns:78px 1fr;align-items:center;margin-top:6px;gap:3px}
+ #buildInfo #volts{grid-template-columns:54px 1fr}
+ #buildInfo .switch button{padding:5px 0;font-size:11px}
+ #buildInfo #spanbox{margin-top:7px}
+ #buildInfo #rot,#buildInfo #descr{margin-top:7px;font-size:11px}
+ #buildInfo #summary{padding-top:7px;margin-top:7px;font-size:11px}
+ #price{font-size:12px}
+ #task{display:block}
+ #helptext{display:none}
+ #hud #hintmini{display:block;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(65px + var(--g));color:#fff;background:#112331c9;border-radius:6px;font-size:11px;padding:4px 9px;white-space:nowrap}
+}
+@media(min-width:741px) and (max-width:996px) and (max-height:640px){
+ #dock{left:auto;right:var(--g);transform:none}
+ #hud #hintmini{display:none}
+}
+@media(max-height:460px){#nav #viewtools button{height:27px}#nav #north{width:42px;height:42px}#nav #viewtools svg{width:18px}}
+@media(max-height:400px){#nav #north{display:none}#hud #hintmini{display:none}}
+/* STYLE */
+</style></head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Särkilahden 3D-maasto"></canvas>
+<div id="hud">
+ <canvas id="points"></canvas>
+ <div id="hintmini"></div>
+ <div class="glass" id="top">
+  <div class="logotype"><svg viewBox="0 0 30 32"><path d="M15 30V2M2 9h26M5 9V5m-2 0h4m-4 2h4M25 9V5m-2 0h4m-4 2h4M13 3h4m-4 2h4M6 10l9 9 9-9M9 29h12"/></svg>LINJAMAA</div>
+  <div class="split distSplit"></div><div class="district"><i data-icon="pin"></i>Särkilahti</div>
+  <div class="split"></div><div id="date">Päivä 1</div>
+  <div class="clock"><button data-rate="0" title="Tauko (välilyönti)" data-icon="pause"></button><button data-rate="1" title="Normaali nopeus">1×</button><button data-rate="3" title="Kolminkertainen nopeus">3×</button></div>
+ </div>
+ <div class="glass" id="finance">
+  <div class="stat dist"><small>Linjaa</small><strong id="length">–</strong></div><div class="split"></div>
+  <div class="stat"><strong id="cash"></strong><small id="gain"></small></div><div class="split"></div>
+  <button class="ic" id="help" data-icon="help" title="Ohje ja näppäimet (H)"></button><button class="ic" id="settings" data-icon="settings" title="Peliasetukset"></button>
+ </div>
+ <section class="glass" id="task">
+  <div class="row"><span class="kicker gold grow" id="mission"></span><span id="reward"></span><button class="ic" id="fold" data-icon="chev" title="Pienennä tai avaa urakka"></button></div>
+  <div id="taskBody"><strong id="taskName"></strong><div id="taskText"></div><div class="row" id="taskFoot"><div id="progress"><i id="bar"></i></div><span id="done"></span></div></div>
+ </section>
+ <div id="nav"><button id="north" class="glass" title="Suuntaa pohjoiseen"><svg viewBox="0 0 54 54"><g id="needle"><text x="27" y="13" fill="white" text-anchor="middle" font-size="9" font-weight="800">P</text><path fill="#ffcc4c" d="M27 15 34 31 27 28 20 31Z"/><path fill="#f3f6f7" d="M27 41 34 31 27 28 20 31Z"/></g></svg></button>
+ <div id="viewtools" class="glass">
+ <button class="ic" id="zoomIn" title="Lähennä (+)" data-icon="plus"></button><button class="ic" id="zoomOut" title="Loitonna (−)" data-icon="minus"></button>
+ <button class="ic" id="focus" data-icon="target" title="Lähikuva (F)"></button><button class="ic" id="aerial" data-icon="wide" title="Yleiskuva (G)"></button>
+ <button class="ic" id="layers" data-icon="bolt" title="Näytä verkon tila (V)"></button>
+ <button class="ic" id="mapBtn" data-icon="map" title="Kartta (M)"></button>
+ <button class="ic" id="clean" data-icon="eye" title="Piilota käyttöliittymä (Tab)"></button>
+ </div></div>
+ <section id="editor" class="paper" hidden>
+  <div class="row spread"><span class="kicker" id="eyebrow"></span><button id="close" class="ic" title="Sulje (Esc)" data-icon="close"></button></div>
+  <h2 id="heading"></h2>
+  <div id="summaryCard">
+   <div id="outline"></div>
+   <div id="props"></div>
+  </div>
+  <div id="inspect">
+   <div class="row commands"><button id="near" title="Lähikuva (F)" class="plain" data-icon="target"></button><button id="move" class="plain" title="Siirrä pylvästä" data-icon="move"></button><button id="copy" class="plain" title="Kopioi rakenne (C)" data-icon="copy"></button><button id="edit" class="plain grow" data-icon="edit">Muokkaa</button></div>
+   <div class="row" id="buildActions"><button id="extend" class="primary grow" data-icon="line">Jatka linjaa</button><button id="upgrade" title="Vaihda muuntamoksi" class="plain" data-icon="tx">Muuntamo</button></div>
+   <button id="toggleSwitch" class="plain full"></button>
+  </div>
+  <div id="buildInfo">
+   <div class="switch" id="volt"><button data-v="20">20 kV</button><button data-v="45">45 kV</button><button data-v="0.23">0,4 kV</button></div>
+   <div id="selectors">
+    <button id="supportPick" class="pick"></button>
+    <button id="armPick" class="pick"></button>
+    <button id="finishPick" class="pick"></button>
+    <button id="guyPick" class="pick"></button>
+   </div>
+   <div id="spanbox">
+    <div class="row spread"><label for="span">Pylväsväli</label><b id="spanLabel"></b></div>
+    <input id="span" type="range" min="15" max="90" step="5" value="50">
+    <div class="row spread" id="opts"><label title="Valitse jokaisen pylvään paikka itse"><input id="manual" type="checkbox"> Käsin</label><label title="Jatka automaattisesti viimeisestä pylväästä"><input id="chain" type="checkbox"> Jatka linjaa</label></div>
+   </div>
+   <div id="rot" class="row"><button id="rotBack" class="plain" title="Käännä vasemmalle (vaihto + R)" data-icon="rotate"></button><button id="rotation" title="Palauta automaattinen suunta"></button><button id="rotate" class="plain" title="Käännä oikealle (R)" data-icon="rotate"></button></div>
+   <div id="summary" class="row spread"><span id="costlabel"></span><b id="price"></b></div>
+   <button id="apply" class="primary" hidden>Vahvista muutos</button>
+  </div>
+ </section>
+ <div id="routebar" class="glass" hidden><span id="routeLabel"></span><button id="finishLine">Lopeta</button></div>
+ <div id="dock" class="glass">
+ <button class="action chosen" data-mode="look" data-icon="hand" title="Liiku ja tarkastele (1)">Kamera</button>
+ <button class="action" data-mode="line" data-icon="line" title="Vedä linja (2)">Linjaveto</button>
+ <button class="action" data-mode="pole" data-icon="pole" title="Pystytä pylväs (3)">Pylväs</button>
+ <button class="action" data-mode="tx" data-icon="tx" title="Rakenna muuntamo (4)">Muuntamo</button>
+ <button class="action" data-mode="switch" data-icon="breaker" title="Erotinpylväs (6)">Erotin</button>
+ <button class="action" id="catalog" data-icon="catalog" title="Rakennekirjasto (B)">Mallit</button>
+ <button class="action" data-mode="erase" data-icon="trash" title="Pura rakenne (5)">Pura</button>
+ <span class="split"></span><button id="undo" class="ic" data-icon="undo" title="Kumoa (Ctrl+Z)"></button><button id="redo" class="ic" data-icon="redo" title="Tee uudelleen (Ctrl+Y)"></button>
+ </div>
+ <div id="helptext"></div>
+ <div id="mini" class="glass" hidden><canvas id="radar" width="420" height="420"></canvas><div class="row spread">Siirry kartalla<button class="ic" id="mapClose" data-icon="close" title="Sulje kartta"></button></div></div>
+ <div id="toast" role="status"></div><div id="measure" hidden></div>
+</div>
+<button id="hiddenTip" hidden>Valikot · Tab</button><dialog id="modal"></dialog>
+<div id="boot"><div><b>LINJAMAA</b><p id="load">Särkilahden maisema rakentuu…</p><div id="loading" class="loading"></div></div></div>
+<script>
+function fail(e){
+ const boot=document.getElementById('boot');
+ boot.hidden=false;
+ document.getElementById('loading').hidden=true;
+ document.getElementById('load').textContent='3D-näkymä ei käynnistynyt. Avaa tiedosto Edgessä tai Chromessa ja varmista, että grafiikkakiihdytys on käytössä. '+(e.message||e);
+}
+window.addEventListener('error',e=>fail(e.error||e.message));
+</script>
+<!-- ENGINE -->
+<script>
+'use strict';
+(()=>{
+/* LAND */
+/* POLES */
+/* FARMS */
+/* ILLUSTRATIONS */
+/* PICKING */
+/* CARTOGRAPHY */
+/* SCENE */
+/* NETWORK */
+/* UI */
+/* CONTROLS */
+})();
+</script>
+</body></html>

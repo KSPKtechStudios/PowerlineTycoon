@@ -1,0 +1,228 @@
+/* Särkilahden työkalut */
+:root{--deep:#112433f2;--yellow:#ffd05b;--w:302px;--g:16px;--blue:#27637f}
+button,select{touch-action:manipulation}
+button:hover:not(:disabled){filter:brightness(.98)}
+button:focus:not(:focus-visible){outline:0}
+#hud{font-feature-settings:'tnum'}
+#editor{width:var(--w);padding:15px;bottom:var(--g);left:var(--g);max-height:calc(100dvh - 105px);scrollbar-width:thin;background:#f8fafbfd;overflow-x:hidden}
+#editor .row{gap:7px}
+#editor h2{margin:0 0 11px;font-size:19px;letter-spacing:-.35px}
+#editor .kicker{color:#486578;letter-spacing:1.55px}
+#editor #close{width:26px;height:26px;margin:0 -4px 0 0}
+#summaryCard{display:grid;grid-template-columns:89px 1fr;gap:12px;align-items:center;margin-bottom:12px}
+#outline{height:94px;width:89px;border:1px solid #d6e2e8;background:linear-gradient(135deg,#e1edf3,#f1f5f8);border-radius:11px}
+#outline .structure-art,.pick .structure-art,.sample .structure-art{width:100%;height:100%;display:block}
+#props{line-height:1.4;font-size:12px;color:#516674;font-weight:500;min-width:0}
+#props strong{display:block;color:#1b3242;font-size:13px;font-weight:670;margin-bottom:3px}
+#props .live{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:11.5px;margin:0 0 4px;color:#186748}
+.live:before{content:'';display:block;width:7px;height:7px;background:#31a56c;border-radius:50%}
+#props .dead{color:#90592d}.live.dead:before{background:#cb8b46}
+#editor .plain,#editor .primary{font-size:12px;font-weight:660;flex-shrink:0;height:36px;border-radius:8px;white-space:nowrap;line-height:1.15;padding:0 10px}
+#editor .commands button:not(.grow){width:39px}
+#editor .plain{background:#e5edf1}#editor .plain:hover,#editor .pick:hover{background:#dbe7ee}
+#editor .primary:hover{background:#ffda74}
+#editor #upgrade{display:inline-flex;margin:0;width:auto;border:0}
+#toggleSwitch,#buildActions{margin-top:7px}.full{width:100%}
+#editor #volt{margin-bottom:10px;padding:3px}
+#volt button{font-weight:680;min-height:30px}
+#volt .sel{background:#213e51;color:white}
+#selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:9px}
+#editor #buildInfo #selectors{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:0}
+#editor #buildInfo #volt{display:flex;margin-top:0}
+#editor .pick{display:grid;position:relative;grid-template-columns:1fr;gap:1px;justify-items:start;text-align:left;background:#fff;border:1px solid #d0dde4;border-radius:8px;min-height:49px;line-height:1.4;padding:6px 8px;white-space:nowrap;font-size:12px;min-width:0}
+.pick small,#editor #spanbox label{font-size:11px;color:#546976;letter-spacing:.1px;font-weight:500}
+.pick span{font-weight:670;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pick>svg{position:absolute;top:6px;right:5px;width:13px;height:13px;color:#6b8390;transform:rotate(90deg)}
+#editor #spanbox label{margin:0;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px}
+#spanbox input{margin:0;cursor:pointer;accent-color:#215c75}
+#spanbox #span{height:20px;display:block;margin:4px 0 5px}
+#spanbox #spanLabel{font-size:12px}
+#opts{margin-top:3px}
+#editor #rot{display:flex;margin-top:8px}
+#rot>:nth-child(2){font-weight:600;flex:1}
+#editor #rot .plain{height:30px}
+#rotBack svg{transform:scaleX(-1)}
+#editor #summary{display:flex;border-top:1px solid #dae4e9;padding-top:10px;margin-top:11px;font-size:12px}
+#editor #price{font-weight:710;font-size:13px}
+#editor #apply{margin-top:9px}
+#dock{z-index:2;max-width:calc(100vw - 2*var(--g));gap:3px}
+#dock .action{position:relative;width:71px;font-size:11.5px;font-weight:600;gap:4px}
+#dock .action svg{stroke-width:1.65}
+#dock .action[data-mode=erase].chosen{background:#ffad89}
+#dock .action:after{content:attr(data-key);position:absolute;right:5px;top:3px;font-size:9px;font-weight:600;opacity:.62}
+#task{width:var(--w)}
+#hud #routebar{display:flex;align-items:center;justify-content:space-between;gap:10px;left:50%;top:var(--g);transform:translateX(-50%);padding:7px 8px 7px 13px;font-size:12px;letter-spacing:.08px;font-weight:610;min-height:46px;white-space:nowrap}
+#finishLine{background:var(--yellow);border-radius:7px;color:var(--ink);padding:8px 11px}
+#routebar #finishLine:hover{background:#ffe192}
+#toast{top:calc(var(--g) + 71px);font-size:12px}
+#measure{font-weight:550;white-space:pre-line;font-size:12px;line-height:1.45}
+#helptext,#hud #hintmini{pointer-events:none}
+#viewtools .on{background:#ffffff17}
+#modal{padding:21px;border-radius:16px;border:1px solid #fff;background:#f7fafb;max-height:92dvh;overflow:auto;scrollbar-width:thin}
+#modal.wide{width:654px}
+#modal .modalHead{margin:0 0 13px}
+#modal .ic:hover{background:#e7edf1}
+#modal h2{font-size:21px}#modal h3{margin:12px 0 6px}
+#modal .subnote{font-size:12px;color:#5a7180;margin:0 0 13px}
+#modal .cardGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#modal.wide .cardGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cardGrid button{border:1px solid #d3dee5;background:#fff;text-align:left;padding:9px;border-radius:10px;justify-content:flex-start;gap:9px;min-width:0}
+.cardGrid button:hover{border-color:#90b3c4;box-shadow:0 2px 6px #173a4f18}
+.cardGrid button.selected{border-color:#d6a53c;background:#fffae9;box-shadow:inset 0 0 0 1px #f4c656}
+.cardGrid .sample{width:55px;height:66px;display:grid;place-items:center;flex:none;border-radius:7px;background:linear-gradient(140deg,#dcebf4,#eef4f7)}
+.cardGrid b{font-size:13px;letter-spacing:-.1px;line-height:1.2;font-weight:690}
+.cardGrid small{display:block;color:#58717f;font-size:11.5px;font-weight:490;margin-top:4px;line-height:1.27}
+#modal .swatches{display:flex;gap:6px;margin:9px 0 14px}
+.swatches button{flex:1;padding:12px 5px;border-radius:9px;border:1px solid #d5e0e5;background:white;flex-direction:column;font-size:12px}
+.swatches button.selected{border-color:#d8aa39;background:#fff6d8}
+.swatches i{width:24px;height:24px;box-shadow:inset 0 -3px 4px #0001;border:1px solid #0002;border-radius:50%}
+.dialogFooter{margin-top:15px;display:flex;justify-content:flex-end;gap:9px}
+#modal input[type=checkbox]{accent-color:#245a74;width:17px;height:17px}
+#modal .keyrow{gap:8px}
+.slotList{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:9px 0}
+.slotList button{padding:10px 6px;background:#e6edf1;flex-direction:column;border-radius:9px;border:1px solid transparent;font-size:12px}
+.slotList button.on{border-color:#e4b943;background:#fff4d3}
+.slotList small{font-weight:500;font-size:11px;color:#4c6575}
+@media(min-width:1350px){
+ #editor{padding:17px}
+ #dock .action{width:78px}
+}
+@media(max-width:1300px){
+ :root{--w:276px;--g:12px}
+ #dock .action{width:65px}
+ #dock .action:after{display:none}
+}
+@media(max-width:1150px){
+ #dock{left:auto;right:var(--g);transform:none}
+ #hud #helptext,#hud #hintmini{left:calc(50% + 80px);max-width:calc(100vw - 380px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #mini{bottom:calc(var(--g) + 78px)}
+}
+@media(max-height:700px){
+ #editor{padding:12px;max-height:calc(100dvh - 93px)}
+ #editor #outline{height:76px;width:76px}
+ #summaryCard{grid-template-columns:76px 1fr;gap:10px;margin:0 0 9px}
+ #editor h2{font-size:17px;margin-bottom:7px}
+ #editor #summary{margin-top:7px;padding-top:7px}
+ #editor #summaryCard #props{font-size:11.5px}
+ #editor #apply{margin-top:7px}
+ #editor .pick{min-height:43px;padding:4px 7px}
+ #editor .plain,#editor .primary{height:32px}
+ #editor #volt{margin-bottom:6px}
+ #volt button{min-height:25px;padding:4px}
+ #dock .action{height:49px;font-size:11px;gap:3px}
+ #dock .action svg{height:22px}
+ #hud #helptext{bottom:calc(72px + var(--g))}
+ #viewtools button{height:30px}
+ #task{padding:10px 12px}
+}
+
+@media(max-height:553px){
+ :root{--g:10px;--w:262px}
+ #top,#finance{height:45px;padding:5px 11px}
+ #editor{max-height:calc(100dvh - 76px);padding:11px 12px}
+ #editor>.row:first-child{height:17px}
+ #editor .kicker{font-size:9px}
+ #editor h2{font-size:16px;margin-bottom:6px;max-width:95%}
+ #editor #props{font-size:11px}
+ #hud.editing #editor #outline{height:55px;width:55px}
+ #hud.editing #summaryCard{grid-template-columns:55px 1fr;gap:8px;margin-bottom:6px}
+ #hud.editing #summaryCard #props{font-size:11px}
+ #hud.editing #summaryCard #props strong{font-size:12px;margin-bottom:1px}
+ #editor .pick{font-size:11.5px;line-height:1.2;padding:4px 6px;min-height:37px}
+ #editor #selectors{gap:5px;margin-bottom:6px}
+ #spanbox #span{height:16px;margin:2px 0}
+ #spanbox input{width:auto}#spanbox #span{width:100%}
+ #editor #spanbox label{font-size:11px}
+ #editor #summary{padding-top:6px;margin-top:6px}
+ #editor #volt .sel,#editor #volt button{min-height:23px}
+ #nav{top:63px}#nav #viewtools button{height:26px}
+ #modal{padding:14px 18px}
+ #modal .modalHead{margin-bottom:6px}
+ .cardGrid .sample{height:50px;width:46px}
+ #modal .cardGrid button{padding:6px}
+ #modal .subnote{margin-bottom:8px}
+ #hud #routebar{min-height:40px;padding:5px 6px 5px 10px}
+ #hud #toast{top:60px}
+}
+@media(max-width:980px){
+ #hud #routebar{top:65px}
+ #hud #hintmini{display:none}
+ #hud #helptext{display:none}
+ #dock .action{width:58px;font-size:10.5px}
+ #dock #undo,#dock #redo{width:26px}
+ #task{width:min(245px,31vw)}
+}
+@media(max-width:830px){
+ :root{--g:8px;--w:248px}
+ #editor{bottom:76px;max-height:calc(100dvh - 140px)}
+ #dock{left:50%;right:auto;transform:translateX(-50%);width:max-content}
+ #hud #routebar{left:auto;right:60px;transform:none}
+ #dock .action{height:48px;width:min(60px,11vw);font-size:10px}
+ #modal.wide .cardGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #mini{bottom:72px}
+ #editor #upgrade{font-size:11px}
+ #editor .commands button:not(.grow){width:31px}
+ #editor .plain,#editor .primary{padding:0 7px}
+}
+@media(max-width:620px){
+ #top,#finance{padding:5px 8px;gap:4px}
+ #editor{width:228px;max-height:55dvh}
+ #hud #routebar{top:60px;right:auto;left:var(--g)}
+ #hud #task{width:228px}
+ #hud #dock{gap:1px;padding:4px 3px}
+ #dock .action{font-size:9px;width:12vw;max-width:54px}
+ #dock #undo{width:8vw}
+ #dock .action svg{height:19px;width:19px}
+ #modal .cardGrid button{padding:6px;gap:6px}
+ #modal .cardGrid small{font-size:10.5px}
+ #modal .cardGrid b{font-size:11px}
+ #modal .sample{width:38px;height:53px}
+ #editor #summaryCard{grid-template-columns:57px 1fr}
+ #editor #outline{width:57px;height:68px}
+ #editor #props{font-size:11px}
+}
+@media(max-width:380px){#top .logotype{display:none}#finance .ic{width:24px}#finance .stat strong{font-size:12px}}
+.pick>svg{transform:rotate(-90deg)}
+#dock .action{min-width:0}
+#mini canvas{width:clamp(142px,26vh,200px);height:auto;aspect-ratio:1}
+#mini .row{justify-content:space-between}
+#mini{box-shadow:0 6px 26px #0f282c50}
+#hud:has(#mini:not([hidden])) #hintmini{display:none}
+#hud [hidden]{display:none!important}
+#editor #apply{width:100%}
+#hud #measure{z-index:5}
+#hud #routebar,#nav{z-index:3}
+#dock .action:after{font-size:10px;font-weight:650;opacity:.7}
+@media(min-width:1050px) and (max-width:1300px){#dock .action:after{display:block;right:4px;top:3px;font-size:9px}}
+@media(max-width:1180px){
+ #top .district,#top .distSplit{display:none}
+ #mini{bottom:calc(var(--g) + 77px)}
+ #hud:has(#mini:not([hidden])) #helptext{display:none}
+}
+@media(min-width:981px) and (max-width:1080px){#hud #routebar{left:54%}}
+@media(max-height:631px),(max-width:1030px){
+ #mini{right:calc(var(--g) + 60px);bottom:calc(var(--g) + 74px)}
+ #mini canvas{width:146px}
+}
+@media(max-height:640px) and (min-width:981px){
+ #hud #helptext{display:none}
+ #hud #hintmini{bottom:calc(var(--g) + 72px)}
+}
+@media(max-width:980px){
+ #hud #routebar{right:calc(var(--g) + 66px);top:calc(var(--g) + 61px);left:auto;transform:none}
+ #hud:has(#routebar:not([hidden])) #toast{top:calc(var(--g) + 116px)}
+}
+@media(max-width:830px){
+ #editor{bottom:calc(var(--g) + 68px)}
+ #mini{right:calc(var(--g) + 52px)}
+ #mini canvas{width:132px}
+}
+@media(max-width:620px){
+ #hud #routebar{top:58px;right:auto;left:var(--g);font-size:11px;min-height:38px;padding:4px 5px 4px 9px}
+ #hud #mini{top:106px;bottom:auto;right:54px}
+ #hud:has(#mini:not([hidden])) #task{display:none}
+ #editor{max-height:calc(100dvh - 186px)}
+ #editor:has(#inspect:not([hidden])){max-height:calc(100dvh - 140px)}
+ #dock .action{font-size:clamp(7px,2.1vw,10px)}
+ #dock .split,#dock #redo{display:none}
+}
