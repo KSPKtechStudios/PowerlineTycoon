@@ -250,14 +250,50 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
     const tile=image(micro,false,false);
     tile.wrapS=tile.wrapT=T.RepeatWrapping;
     const turf=new T.MeshStandardMaterial({map:fieldMap,roughness:1});
-    turf.onBeforeCompile=s=>{
-      s.uniforms.mownDetail={value:tile};
-      s.fragmentShader='uniform sampler2D mownDetail;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-        float stalks = texture2D(mownDetail,vMapUv * 53.0).r;
-        float flecks = texture2D(mownDetail,vMapUv.yx * 11.0).r;
-        diffuseColor.rgb *= 1.0 + 1.27 * (stalks - 0.505) + .57 * (flecks - 0.505);
+    // Sample in world metres so streamed chunks and LOD changes share the
+    // same stones, moss and wheel tracks. Preserve the seed's field colours.
+    function texture(name){
+      const t=new T.TextureLoader().load(gameMedia[name]);
+      t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=6;return t;
+    }
+    const grass=texture('field'),forestFloor=texture('forest'),trail=texture('trail'),sand=texture('sand');
+    function terrainShader(shader,road){
+      shader.vertexShader='varying vec3 terrainPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nterrainPos=(modelMatrix*vec4(position,1.)).xyz;');
+      shader.uniforms.surfaceA={value:road?trail:grass};
+      shader.uniforms.surfaceB={value:road?sand:forestFloor};
+      shader.uniforms.variation={value:tile};
+      shader.fragmentShader='varying vec3 terrainPos; uniform sampler2D surfaceA,surfaceB,variation;\n'+shader.fragmentShader;
+      const paint=road?`
+        float verge=smoothstep(.22,.485,abs(vMapUv.x-.5));
+        vec3 textureTint=mix(texture2D(surfaceB,uvGround*.48).rgb,texture2D(surfaceA,uvGround*.42).rgb,verge);
+        diffuseColor.rgb*=clamp(.34+3.45*textureTint,vec3(.39),vec3(1.7));
+      `:`
+        float shadeFloor=1.-smoothstep(.059,.19,diffuseColor.g);
+        float cluster=smoothstep(.40,.58,texture2D(variation,uvGround*.012).r);
+        vec3 blades=mix(texture2D(surfaceA,uvGround*.13).rgb,texture2D(surfaceA,skew*.19).rgb,cluster);
+        vec3 moss=texture2D(surfaceB,skew*.31).rgb;
+        vec3 textureTint=mix(blades,moss,shadeFloor);
+        float detail=dot(textureTint,vec3(.25,.62,.13));
+        vec3 tint=textureTint/max(.028,detail);
+        diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.),tint,.31)*clamp(.46+4.1*detail,.46,1.9),.94-.48*farMix);
+        diffuseColor.rgb*=.91+.18*texture2D(variation,uvGround*.024).r;
+      `;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        vec2 uvGround=terrainPos.xz;
+        vec2 skew=mat2(.8,.6,-.6,.8)*uvGround;
+        float farMix=smoothstep(30.,148.,length(vViewPosition));
+        `+paint+`
+        float grainHeight=dot(textureTint,vec3(.3,.55,.15));
+      `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        vec2 roughSlope=vec2(dFdx(grainHeight),dFdy(grainHeight));
+        normal=normalize(normal+vec3(-roughSlope,0.)*(1.-farMix)*1.25);
       `);
-    };
+    }
+    turf.onBeforeCompile=s=>terrainShader(s,false);
+    function dirt(mat){
+      mat.onBeforeCompile=s=>terrainShader(s,true);return mat;
+    }
     const ground=new T.Group();scene.add(ground);
     ground.name='Särkilahden maasto';ground.material=turf;
 
@@ -286,7 +322,7 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
         if(j>0&&z>-640)ri.push(k-8,k-1,k-7,k-1,k,k-7);
       }
     }
-    place(geo(rp,ru,ri),new T.MeshStandardMaterial({map:gravel,roughness:.98,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),'Kylätie');
+    place(geo(rp,ru,ri),dirt(new T.MeshStandardMaterial({map:gravel,roughness:.98,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})),'Kylätie');
 
     // Narrow, paired tyre tracks connect the farmyards to the village road.
     const driveP=[],driveU=[],driveI=[],tracks=[];
@@ -308,7 +344,7 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
         }
       }
     }
-    place(geo(driveP,driveU,driveI),new T.MeshStandardMaterial({map:gravel,roughness:1,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),'Pihatiet');
+    place(geo(driveP,driveU,driveI),dirt(new T.MeshStandardMaterial({map:gravel,roughness:1,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})),'Pihatiet');
     const inTrack=(x,z)=>tracks.some(([x0,len,side,centre])=>{
       const t=(x-x0)*side/len;
       return t>=0&&t<1&&abs(z-centre(t))<2.1;
@@ -580,9 +616,10 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
       const weight=min(1,(x-3.9)/2,(45-x)/18,(z+118)/21,(33-z)/11);
       plant(2,x,z,r(1.18,2.45),r(.35,.65)*max(.2,weight));
     }
+    const wild=[];
     herbs.forEach((items,kind)=>{
       const mat=new T.MeshLambertMaterial({map:plantMap(kind),alphaTest:.49,vertexColors:true});
-      mat.onBeforeCompile=sway;
+      mat.onBeforeCompile=sway;wild.push(mat);
       const batch=new T.InstancedMesh(herbGeo,mat,items.length);
       items.forEach((m,i)=>batch.setMatrixAt(i,m));batch.receiveShadow=true;
       batch.name=['Pientareen heinikko','Niittykukat','Ohra'][kind];scene.add(batch);
@@ -613,7 +650,7 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
       }
       const result={points,indices};templates.set(step,result);return result;
     }
-    const gravelMat=new T.MeshStandardMaterial({map:gravel,roughness:.98,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:T.DoubleSide});
+    const gravelMat=dirt(new T.MeshStandardMaterial({map:gravel,roughness:.98,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:T.DoubleSide}));
     function surface(patch){
       const {x,z,step}=patch,{points,indices}=template(step),P=[],U=[];
       for(let k=0;k<points.length;k+=2){
@@ -779,9 +816,58 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
       if(old)dispose(old);
       ground.add(p.group);tiles.set(key,p);
     }
+    // Close-range ground cover moves with the player's region, not their
+    // individual steps. The same seed restores each cluster after returning.
+    const rock=new T.IcosahedronGeometry(1,1),stoneMat=new T.MeshStandardMaterial({map:forestFloor,color:0xbbc5c6,roughness:.96});
+    const verts=rock.attributes.position;
+    for(let i=0;i<verts.count;i++){
+      const x=verts.getX(i),z=verts.getZ(i),y=verts.getY(i);
+      const k=.97+.17*sin(x*5.7+z*2.7+y*2.1);
+      verts.setXYZ(i,x*k,y*k,z*k);
+    }
+    rock.computeVertexNormals();
+    const strips=new Map();
+    let lastStrip='';
+    function vergeDetails(cx,cz,range){
+      const size=36,X=Math.floor(cx/size),Z=Math.floor(cz/size),side=range<96?2:range<170?1:-1;
+      const stamp=X+':'+Z+':'+side;if(stamp===lastStrip)return;
+      lastStrip=stamp;
+      const needed=new Set(),saved=seed;
+      for(let i=X-side;i<=X+side;i++)for(let j=Z-side;j<=Z+side;j++){
+        const key=i+':'+j;needed.add(key);
+        if(strips.has(key))continue;
+        seed=hash(i,j,925);
+        const grouped=[[],[],[]],group=new T.Group();
+        for(let q=0;q<154;q++){
+          const x=(i+random())*size,z=(j+random())*size;
+          const dx=abs(nearRoad(x,z));
+          if(dx<3.36||ruralPlot(x,z)||inTrack(x,z))continue;
+          const edge=dx<6.4,forest=!clearing(x,z)&&dx>9;
+          if(!edge&&!forest&&random()<.58)continue;
+          const kind=forest&&random()<.045?2:random()<.057?1:0;
+          const w=kind===2?r(.14,.66):r(.34,1.08);
+          const h=kind===2?w*r(.44,.9):r(.13,.5)*(edge?1.23:.82);
+          draw.position.set(x,height(x,z)-.03,z);
+          draw.rotation.set(0,r(0,TAU),0);draw.scale.set(w,h,w*.85);draw.updateMatrix();
+          grouped[kind].push(draw.matrix.clone());
+        }
+        grouped.forEach((items,k)=>{
+          if(!items.length)return;
+          const mesh=new T.InstancedMesh(k===2?rock:herbGeo,k===2?stoneMat:wild[k],items.length);
+          items.forEach((m,idx)=>mesh.setMatrixAt(idx,m));mesh.receiveShadow=true;
+          mesh.castShadow=k===2;group.add(mesh);
+        });
+        strips.set(key,group);ground.add(group);
+      }
+      for(const [key,group] of strips)if(!needed.has(key)){
+        group.removeFromParent();for(const mesh of group.children)mesh.dispose();strips.delete(key);
+      }
+      seed=saved;
+    }
     let focusX=Infinity,focusZ=Infinity,tasks=[];
     refresh=(x,z,distance)=>{
       if(!Number.isFinite(x)||!Number.isFinite(z))return;
+      vergeDetails(x,z,distance);
       if(abs(x-focusX)>80||abs(z-focusZ)>80){
         focusX=x;focusZ=z;tasks=[];
         const cx=Math.round(x/320),cz=Math.round(z/320),want=new Set();

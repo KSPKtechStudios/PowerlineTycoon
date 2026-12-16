@@ -42,13 +42,13 @@ function undo(redo=false){
 }
 const prices={wood:780,a:1410,pair:1590,concrete:1280,single:9300,tower:28900};
 const poleName={wood:'Puupylväs',a:'A-pylväs',pair:'H-pylväs',concrete:'Betonipylväs'},txName={single:'Yksipylväsmuuntamo',pair:'Kaksipylväsmuuntamo',tower:'Tornimuuntamo'};
-const armName={kit:'Kolmio-orsi 1 200 mm',branch:'Haaroitusorsi',vertical:'Pystyorsi',strain:'Kiristysorsi',suspension:'Orsi ja riippueristimet',hook:'Koukkuasennus',double:'Kaksoisorsi',pas:'PAS-kannatusorsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Yksipuolinen orsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
+const armName={cornerArm:'Kulmaorsi',kit:'Kolmio-orsi 1 200 mm',branch:'Haaroitusorsi',vertical:'Pystyorsi',strain:'Kiristysorsi',suspension:'Orsi ja riippueristimet',hook:'Koukkuasennus',double:'Kaksoisorsi',pas:'PAS-kannatusorsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Yksipuolinen orsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
 const realName={straight:'Kannatuspylväs',corner:'Kulmapylväs',transformer:'Pylväsmuuntamo'};
-const title=n=>n.real?realName[n.real]+(n.real==='transformer'?'':' '+n.variant):n.kind==='switch'?'Erotinpylväs':n.kind==='source'?'Syöttöpiste':n.kind==='tx'?txName[n.tx]:n.kind==='farm'?'Pihapiiri':poleName[n.pole];
+const title=n=>n.mods?.lampOnly?'Valaisinpylväs':n.real?realName[n.real]+(n.real==='transformer'?'':' '+n.variant):n.kind==='switch'?'Erotinpylväs':n.kind==='source'?'Syöttöpiste':n.kind==='tx'?txName[n.tx]:n.kind==='farm'?'Pihapiiri':poleName[n.pole];
 function costOf(n){
- const base=n.kind==='switch'?4150:n.kind==='tx'?(n.tx==='pair'?15400:prices[n.tx]):prices[n.pole];
+ const base=(n.mods?.lamp?480:0)+(n.kind==='switch'?4150:n.kind==='tx'?(n.tx==='pair'?15400:prices[n.tx]):prices[n.pole]);
  if(n.kind==='tx'&&n.tx==='tower')return base+(n.v===45?2800:0);
- return base+(n.stays?.reduce((p,a)=>p+(a.type==='wire'?145:420),0)||0)+(n.v===.23?-140:({wood:0,steel:110,branch:590,vertical:225,strain:415,suspension:980,side:230,delta:280,kit:330,hook:60,double:310,pas:195})[n.arm])+(n.v===45?440:0)+({none:0,single:145,double:270})[n.guy];
+ return base+(n.stays?.reduce((p,a)=>p+(a.type==='wire'?145:420),0)||0)+(n.v===.23?-140:({wood:0,steel:110,branch:590,cornerArm:620,vertical:225,strain:415,suspension:980,side:230,delta:280,kit:330,hook:60,double:310,pas:195})[n.arm])+(n.v===45?440:0)+({none:0,single:145,double:270})[n.guy];
 }
 const lineRate=v=>v===.23?7:v===20?(cfg.arm==='pas'?17:13):23;
 const affordable=cost=>s.sandbox||s.cash>=cost;
@@ -131,16 +131,23 @@ function makeReadable(mat){
  };
 }
 makeReadable(cableMat);makeReadable(pasMat);makeReadable(amkaMat);
-function makeVisual(n){
+// A fixing exists only where a low-voltage span terminates. The unused
+// seats remain available to line previews without drawing loose hardware.
+function rackSize(n){
+ return Math.max(0,...adj(n.id).filter(e=>e.v===.23).map(e=>e.runs||1));
+}
+function makeVisual(n,runs=0){
  const stays=n.stays||(!n.real&&n.guy!=='none'?supportList(n):null);
- const source=stays?{...n,guy:'none'}:n;
+ const source={...n,runs,guy:stays?'none':n.guy};
  const raw=n.real?makeRealPole(source):makePole(source);
  if(stays?.length&&n.tx!=='tower')addStays(raw,n,stays.filter(a=>!isOriginalStay(n,a)));
+ streetLights.mount(raw,n);
+ raw.userData.runs=runs;
  const root=batch(raw);root.position.set(n.x,height(n.x,n.z),n.z);root.rotation.y=n.yaw||0;
  root.updateMatrixWorld(true);
  root.userData.id=n.id;
  const hv=root.userData.hv.map(v=>v.clone().applyMatrix4(root.matrixWorld)),lv=root.userData.lv.clone().applyMatrix4(root.matrixWorld);
- return {root,hv,lv,...extraEyes(root.userData,root.matrixWorld),key:JSON.stringify(n)};
+ return {root,hv,lv,...extraEyes(root.userData,root.matrixWorld),key:JSON.stringify(n)+'/'+runs};
 }
 function visualOf(n){
  return n.kind==='farm'?{lv:n.service,hv:[]}:parts.get(n.id)
@@ -148,7 +155,7 @@ function visualOf(n){
 function topPoint(n){const p=visualOf(n);return n.v===.23||n.kind==='farm'?p.lv:p.hv[1]}
 function extraEyes(data,matrix){
  const info={};
- for(const k of ['branchHV','backHV'])if(data[k])info[k]=data[k].map(p=>p.clone().applyMatrix4(matrix));
+ for(const k of ['branchHV','backHV','rack'])if(data[k])info[k]=data[k].map(p=>p.clone().applyMatrix4(matrix));
  return info;
 }
 function headsFacing(a,b){
@@ -160,8 +167,8 @@ function headsFacing(a,b){
  if(a.backHV&&dir.z*lateral.x-dir.x*lateral.z<0)return a.backHV;
  return h;
 }
-function spansBetween(a,b,v){
- if(v===.23)return [[a.lv,b.lv]];
+function spansBetween(a,b,v,runs=1){
+ if(v===.23)return Array.from({length:a.rack&&b.rack?runs:1},(_,i)=>[a.rack?.[i]||a.lv,b.rack?.[i]||b.lv]);
  const left=headsFacing(a,b),right=headsFacing(b,a).slice();
  if(left[0].distanceToSquared(right[2])+left[2].distanceToSquared(right[0])<left[0].distanceToSquared(right[0])+left[2].distanceToSquared(right[2]))right.reverse();
  return left.map((p,i)=>[p,right[i]]);
@@ -180,13 +187,13 @@ function hanging(a,b,v,count,offset=0,phase=0){
  }
  return points;
 }
-function wireMesh(a,b,v,pas=false){
+function wireMesh(a,b,v,pas=false,runs=1){
  const group=new T.Group();
  function add(path,radius,mat,faces=6){
    const curve=new T.CatmullRomCurve3(path);
    const mesh=new T.Mesh(new T.TubeGeometry(curve,path.length-1,radius,faces,false),mat);group.add(mesh);
  }
- for(const [u,w] of spansBetween(a,b,v)){
+ for(const [u,w] of spansBetween(a,b,v,runs)){
    if(v===.23){
      add(hanging(u,w,v,22),.025,amkaMat,8);
      for(let i=0;i<3;i++)add(hanging(u,w,v,Math.ceil(u.distanceTo(w)*7.5),.022,i*PI*2/3),.011,i===1?strandMat:amkaMat,4);
@@ -202,18 +209,18 @@ function rebuild(award=false){
  for(const [id,p] of parts)if(!lookup.has(id)){freeGroup(p.root);parts.delete(id)}
  const dirty=new Set();
  for(const n of s.nodes){
-   const prev=parts.get(n.id);
-   if(prev&&prev.key===JSON.stringify(n))continue;
+   const prev=parts.get(n.id),runs=rackSize(n);
+   if(prev&&prev.key===JSON.stringify(n)+'/'+runs)continue;
    freeGroup(prev?.root);
-   const p=makeVisual(n);parts.set(n.id,p);scene.add(p.root);dirty.add(n.id);
+   const p=makeVisual(n,runs);parts.set(n.id,p);scene.add(p.root);dirty.add(n.id);
  }
  const keep=new Set();
  for(const e of s.edges){
    const key=edgeKey(e);
    keep.add(key);
-   if(!spans.has(key)||dirty.has(e.a)||dirty.has(e.b)){
+   if(!spans.has(key)||dirty.has(e.a)||dirty.has(e.b)||spans.get(key).userData.runs!==e.runs){
      freeGroup(spans.get(key));
-     const g=wireMesh(visualOf(lookup.get(e.a)),visualOf(lookup.get(e.b)),e.v,e.pas);g.userData.wire=key;spans.set(key,g);
+     const g=wireMesh(visualOf(lookup.get(e.a)),visualOf(lookup.get(e.b)),e.v,e.pas,e.runs);g.userData.runs=e.runs;g.userData.wire=key;spans.set(key,g);
    }
  }
  for(const [k,g] of spans)if(!keep.has(k)){freeGroup(g);spans.delete(k)}
@@ -240,7 +247,7 @@ function normalizeStyle(kind){
  if(kind==='tx'&&cfg.tx==='tower')cfg.stays=undefined;
  if(cfg.real&&(cfg.v!==20||cfg.pole!=='wood'||cfg.arm!=='steel'||(cfg.real==='transformer'?(kind==='switch'||kind==='pole'||kind==='line'||cfg.tx!=='single'):(kind==='tx'||kind==='switch'))))cfg.real=null;
  if(cfg.arm==='kit'&&(cfg.v===.23||cfg.pole!=='wood'||kind==='tx'||kind==='switch'))cfg.arm='steel';
- if(cfg.arm==='strain'&&(cfg.v===.23||!['wood','concrete'].includes(cfg.pole)||kind==='tx'||kind==='switch'))cfg.arm='steel';
+ if(['cornerArm','strain'].includes(cfg.arm)&&(cfg.v===.23||!['wood','concrete'].includes(cfg.pole)||kind==='tx'||kind==='switch'))cfg.arm='steel';
  if(['branch','vertical'].includes(cfg.arm)&&(cfg.v!==20||!['wood','concrete'].includes(cfg.pole)||kind==='tx'||kind==='switch'))cfg.arm='steel';
  if(cfg.arm==='suspension'&&(cfg.v!==45||cfg.pole!=='pair'||kind==='tx'||kind==='switch'))cfg.arm='steel';
  if((kind==='tx'||kind==='switch')&&cfg.v===.23)cfg.v=20;
@@ -366,10 +373,12 @@ function design(a,b){
      nodes.push(n);cost+=costOf(n);
    }
    if(i){
-     const prev=chain[i-1],len=dist(prev,n),wirePrice=Math.round(len*lineRate(cfg.v));
+     const prev=chain[i-1],len=dist(prev,n);
+     const runs=cfg.v===.23&&n.kind!=='farm'&&prev.kind!=='farm'?(cfg.mods?.amka||1):1;
+     const wirePrice=Math.round(len*lineRate(cfg.v)*runs);
      reason=reason||spanProblem(prev,n,cfg.v);
      if(!reason&&overlaps(prev,n,cfg.v))reason='Samaan suuntaan kulkee jo linja.';
-     edges.push({a:prev.id,b:n.id,v:cfg.v,length:len,cost:wirePrice,pas:cfg.arm==='pas'});cost+=wirePrice;
+     edges.push({a:prev.id,b:n.id,v:cfg.v,length:len,cost:wirePrice,runs,pas:cfg.arm==='pas'});cost+=wirePrice;
    }
    chain.push(n);
  }
@@ -389,7 +398,7 @@ function placeOne(p,insert=null,kind=mode){
  if(reason||!affordable(cost)){toast(reason||'Kassa ei riitä.',true);return}
  memo();pay(cost);s.nodes.push(n);s.next++;selected=n.id;
  if(insert)s.edges.splice(s.edges.indexOf(insert.e),1,...insert.edges);
- rebuild(true);constructionMotion([n],insert?.edges||[]);clearPreview();sound('build');
+ rebuild(true);constructionMotion([n],insert?.edges||[]);clearPreview();
  toast(title(n)+(insert?' lisätty linjaan':' rakennettu')+(s.sandbox?'':'  ·  −'+euros(cost)));
  return n;
 }
@@ -400,9 +409,12 @@ function commitLine(a,b){
  for(const cut of plan.splits)s.edges.splice(s.edges.indexOf(cut.e),1,...cut.edges);
  s.next+=plan.nodes.length;s.nodes.push(...plan.nodes);s.edges.push(...plan.edges);
  for(const n of plan.updates)Object.assign(lookup.get(n.id),n);
+ for(const n of plan.chain)if(n.mods?.lampOnly){
+   const placed=lookup.get(n.id)||n;placed.mods={...placed.mods,lampOnly:false};
+ }
  const end=plan.chain[plan.chain.length-1];
  selected=end.kind==='farm'?a.id||null:end.id;
- rebuild(true);constructionMotion(plan.nodes,plan.edges);clearPreview();sound('build');
+ rebuild(true);constructionMotion(plan.nodes,plan.edges);clearPreview();
  const on=plan.edges.every(edgeLive);
  toast(metres(plan.length)+'  ·  '+(on?'Linja käytössä':'Jännitteetön linja')+(s.sandbox?'':'  ·  −'+euros(plan.cost)));
  lineStart=cfg.chain&&end.kind!=='farm'?lookup.get(end.id):null;
@@ -415,7 +427,7 @@ function erase(hit){
  const gone=e?[e]:s.edges.filter(x=>x.a===n.id||x.b===n.id);
  const refund=Math.round(.35*(gone.reduce((a,x)=>a+(x.cost||0),0)+(e?0:costOf(n))));
  s.edges=s.edges.filter(x=>!gone.includes(x));if(!e)s.nodes=s.nodes.filter(x=>x!==n);
- pay(-refund);selected=null;clearPreview();rebuild();sound('erase');toast((e?'Johto purettu':title(n)+' purettu')+(s.sandbox?'':'  ·  +'+euros(refund)));
+ pay(-refund);selected=null;clearPreview();rebuild();toast((e?'Johto purettu':title(n)+' purettu')+(s.sandbox?'':'  ·  +'+euros(refund)));
 }
 const lineOk=new T.LineBasicMaterial({color:0xffe47a,depthTest:false,transparent:true,opacity:.94}),lineNo=new T.LineBasicMaterial({color:0xff6945,depthTest:false,transparent:true,opacity:.92});
 const previewLines=new T.LineSegments(new T.BufferGeometry(),lineOk);
@@ -439,7 +451,7 @@ function ghostAt(n,bad=false){
  const key=[JSON.stringify(n.mods),n.stays?JSON.stringify(n.stays):'',n.real,n.variant,n.kind,n.arm,n.pole,n.guy,n.tx,n.v,n.ins,n.finish,n.open].join('.');
  let proto=ghostCache.get(key);
  if(!proto){
-   proto=makeVisual(n).root;ghostCache.set(key,proto);
+   proto=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?(n.mods?.amka||1):0).root;ghostCache.set(key,proto);
    if(ghostCache.size>14){
      const first=ghostCache.keys().next().value;
      freeGroup(ghostCache.get(first));ghostCache.delete(first);
@@ -466,8 +478,8 @@ function measure(p,label,bad=false){
  if(el.textContent!==label)el.textContent=label;
  markerAt(p);
 }
-function guide(a,b,v,bad){
- for(const [u,w] of spansBetween(a,b,v)){
+function guide(a,b,v,bad,runs=1){
+ for(const [u,w] of spansBetween(a,b,v,runs)){
    const path=hanging(u,w,v,10);
    for(let j=1;j<path.length;j++){
      for(const p of [path[j-1],path[j]])strokeBuffer.setXYZ(strokeCount++,p.x,p.y,p.z);
@@ -485,7 +497,7 @@ function showPlan(a,b,mouse){
      const obj=models[plan.chain.indexOf(cut.n)];
      for(const id of [cut.e.a,cut.e.b])guide(obj,visualOf(lookup.get(id)),cut.e.v,bad);
    }
-   for(let i=1;i<models.length;i++)guide(models[i-1],models[i],cfg.v,bad);
+   for(let i=1;i<models.length;i++)guide(models[i-1],models[i],cfg.v,bad,plan.edges[i-1]?.runs);
  }
  const count=plan.nodes?.length;
  const label=plan.chain?metres(plan.length)+'  ·  '+(count===1?'1 pylväs':count+' pylvästä')+(s.sandbox?'':'  ·  '+euros(plan.cost)):'';
@@ -507,7 +519,7 @@ function movePlan(p,preview){
  const edges=links.map(e=>{
    const other=otherEnd(e,n.id),d=dist(n,other);
    reason=reason||spanProblem(n,other,e.v)||(overlaps(n,other,e.v,e)?'Johdot menisivät päällekkäin.':'');
-   const more=Math.round(Math.max(0,d-e.length)*(e.pas?17:e.v===20?13:e.v===45?23:7));extra+=more;
+   const more=Math.round(Math.max(0,d-e.length)*(e.pas?17:e.v===20?13:e.v===45?23:7)*(e.runs||1));extra+=more;
    return {...e,length:d,cost:e.cost+more};
  });
  const cost=150+extra;
@@ -515,7 +527,7 @@ function movePlan(p,preview){
  if(preview){
    parts.get(n.id).root.visible=false;hiddenDrag=n.id;
    const obj=ghostAt(n,!!reason);
-   for(const e of edges){spans.get(edgeKey(e)).visible=false;guide(obj,visualOf(otherEnd(e,n.id)),e.v,!!reason)}
+   for(const e of edges){spans.get(edgeKey(e)).visible=false;guide(obj,visualOf(otherEnd(e,n.id)),e.v,!!reason,e.runs)}
  }
  return {n,edges,reason,cost};
 }
@@ -525,11 +537,11 @@ function moveTo(p){
  const n=moving;
  if(dist(n,plan.n)>.15){
    memo();pay(plan.cost);Object.assign(n,plan.n);adj(n.id).forEach((e,i)=>Object.assign(e,plan.edges[i]));
-   rebuild(true);sound('build');toast(title(n)+' siirretty');
+   rebuild(true);toast(title(n)+' siirretty');
  }
  changeMode('look');inspect(n);
 }
 function toggleSwitch(n){
- memo();n.open=!n.open;rebuild(true);sound('toggle');inspect(n);toast(n.open?'Erotin avattu':'Erotin suljettu');
+ memo();n.open=!n.open;rebuild(true);inspect(n);toast(n.open?'Erotin avattu':'Erotin suljettu');
 }
 

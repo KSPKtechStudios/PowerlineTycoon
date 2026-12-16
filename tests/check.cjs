@@ -33,7 +33,13 @@ function register(html,owner){
 register(readme.split("'use strict';")[0],node());
 const document={getElementById(id){return map.get(id)||null},querySelectorAll(k){return controls.get(k)||[]},createElement:node,hasFocus(){return true}};
 const storage=new Map();
-const mock={Path2D:class{moveTo(){}lineTo(){}},console,assert,performance,crypto,URL:{createObjectURL(){return "blob:test"}},document,atob,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{hash:''},ResizeObserver:class{observe(){}},devicePixelRatio:1,innerWidth:1280,innerHeight:665,addEventListener(){},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},THREE};
+const events={},audioTracks=[];
+class Audio{
+ constructor(src){this.src=src;this.playCount=0;this.paused=true;audioTracks.push(this)}
+ play(){this.playCount++;this.paused=false;return Promise.resolve()}
+ pause(){this.paused=true}
+}
+const mock={Audio,audioTracks,events,Path2D:class{moveTo(){}lineTo(){}},console,assert,performance,crypto,URL:{createObjectURL(){return "blob:test"}},document,atob,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},location:{hash:''},ResizeObserver:class{observe(){}},devicePixelRatio:1,innerWidth:1280,innerHeight:665,addEventListener(key,fn){(events[key]??=[]).push(fn)},requestAnimationFrame(){},setTimeout(){},clearTimeout(){},THREE};
 mock.window=mock;
 THREE.WebGLRenderer=class{
  shadowMap={};passes=0;autoClear=true;

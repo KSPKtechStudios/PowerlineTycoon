@@ -42,7 +42,7 @@ const renderLandscape=(()=>{
  plane.frustumCulled=false;quad.add(plane);
  const clearSky=new T.Color(0xffffff);
  function silhouette(o){
-   if(!o.isMesh&&!o.isLine)return;
+   if(!o.isMesh&&!o.isLine&&!o.isSprite)return;
    const mat=o.material;
    saved.push([o,mat,o.visible]);
    if(o===sky||o.userData.level===1||mat.transparent||o.isLine){o.visible=false;return}
@@ -58,7 +58,7 @@ const renderLandscape=(()=>{
  return function renderLandscape(photo=false){
    renderer.render(scene,camera);
    const clear=1-daylight.cover.value;
-   if(!shaftStrength||!photo&&quality==='fast'||clear<.15||!renderer.setRenderTarget)return;
+   if(daylight.horizon.value.g<.06||!shaftStrength||!photo&&quality==='fast'||clear<.15||!renderer.setRenderTarget)return;
    if(camera.getWorldDirection(viewDir).dot(sunVec)<.33)return;
    screen.copy(camera.position).addScaledVector(sunVec,100).project(camera);
    const edge=Math.max(Math.abs(screen.x),Math.abs(screen.y));

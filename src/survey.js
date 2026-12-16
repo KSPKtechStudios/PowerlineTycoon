@@ -96,7 +96,7 @@ function surveyAt(p){
  return groundSnap(groundAt(p),surveyPoints.at(-1),surveyPoints.at(-2));
 }
 function spanMetrics(e){
- const pairs=spansBetween(visualOf(lookup.get(e.a)),visualOf(lookup.get(e.b)),e.v);
+ const pairs=spansBetween(visualOf(lookup.get(e.a)),visualOf(lookup.get(e.b)),e.v,e.runs);
  let lowest=null,sag=0,length=0;
  for(const [a,b] of pairs){
    const line=hanging(a,b,e.v,128);

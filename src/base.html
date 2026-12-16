@@ -23,7 +23,7 @@
    <div class="stat count"><small>Rakenteet</small><strong id="numPoles"></strong></div>
    <div class="stat dist"><small>Linjapituus</small><strong id="length">–</strong></div>
    <div class="stat money"><small>Kassa</small><strong id="cash"></strong></div><div class="stat income"><small>Päivätulos</small><strong id="gain"></strong></div>
-   <button class="ic" id="help" data-icon="help" title="Ohje ja näppäimet (H)"></button><button class="ic" id="settings" data-icon="settings" title="Peliasetukset"></button>
+   <button class="ic" id="silence" title="Mykistä kaikki" aria-label="Mykistä kaikki"></button><button class="ic" id="help" data-icon="help" title="Ohje ja näppäimet (H)"></button><button class="ic" id="settings" data-icon="settings" title="Peliasetukset"></button>
   </div>
  </header>
  <section class="glass" id="task">
@@ -54,24 +54,15 @@
   <div id="inspect">
    <div id="adjacent"><button id="prevPole" class="ic" title="Edellinen pylväs" data-icon="prev"></button><span id="nodeTag"></span><button id="nextPole" class="ic" title="Seuraava pylväs" data-icon="next"></button></div>
    <button class="full primary" id="tune" data-icon="tune">Pylväspaja</button>
-   <div class="row commands"><button id="near" title="Lähikuva (F)" class="plain" data-icon="target"></button><button id="move" class="plain" title="Siirrä pylvästä" data-icon="move"></button><button id="copy" class="plain" title="Kopioi rakenne (C)" data-icon="copy"></button><button id="edit" class="plain grow" data-icon="edit">Muokkaa</button></div>
-   <div class="row" id="buildActions"><button id="extend" class="primary grow" data-icon="line">Jatka linjaa</button><button id="upgrade" title="Vaihda muuntamoksi" class="plain" data-icon="tx">Muuntamo</button></div>
-   <button id="addBracing" class="plain full" data-icon="stay">Harukset ja tukipylväät</button>
+   <div class="row" id="buildActions"><button id="extend" class="plain full" data-icon="line">Jatka linjaa</button></div>
+   <div class="row commands"><button id="near" title="Lähikuva (F)" class="plain grow" data-icon="target">Katso</button><button id="copy" class="plain grow" title="Kopioi rakenne (C)" data-icon="copy">Kopioi</button></div>
    <button id="toggleSwitch" class="plain full"></button>
   </div>
   <section id="bracing" hidden></section>
   <div id="buildInfo">
    <div class="switch" id="volt"><button data-v="20">20 kV</button><button data-v="45">45 kV</button><button data-v="0.23">0,4 kV</button></div>
-   <button id="presetPick" class="plain full" data-icon="catalog">Vaihda mallia</button>
-   <details id="partsFold"><summary>Muokkaa osia</summary>
-   <div id="selectors">
-    <button id="supportPick" class="pick"></button>
-    <button id="armPick" class="pick"></button>
-    <button id="finishPick" class="pick"></button>
-    <button id="guyPick" class="pick"></button>
-    <button id="variantPick" class="pick"></button>
-   </div>
-   </details>
+   <button id="presetPick" class="plain full" data-icon="catalog">Valitse näyttelystä</button>
+   <p class="placeNote">Muokkaa rakennetta sijoituksen jälkeen pylväspajassa.</p>
    <div id="spanbox">
     <div class="row spread"><label for="span">Jänneväli</label><b id="spanLabel"></b></div>
     <input id="span" type="range" min="15" max="90" step="5" value="50">
@@ -102,7 +93,7 @@
    <button id="setVector" data-icon="ruler">Syötä mitat</button>
  </div>
  <div id="dock" class="glass"><span id="cursorTab"></span>
- <button class="action" id="catalog" data-icon="catalog" title="Pylväsmallit (B)">Mallisto</button>
+ <button class="action" id="catalog" data-icon="catalog" title="Katsele 3D-malleja (B)">Näyttely</button>
  <span class="split"></span>
  <button class="action chosen" data-mode="look" data-icon="hand" title="Liiku ja tarkastele (1)">Kamera</button>
  <button class="action" data-mode="line" data-icon="line" title="Vedä linja (2)">Linjaveto</button>
@@ -113,7 +104,7 @@
  <button class="action" data-mode="tx" data-icon="tx" title="Rakenna muuntamo (4)">Muuntamo</button>
  <button class="action" data-mode="switch" data-icon="breaker" title="Erotinpylväs (6)">Erotin</button>
  
- <button class="action" id="stayTool" data-icon="stay" title="Harukset ja tukipylväät (T)" data-key="T">Tuenta</button></div>
+</div>
  <button class="action" data-mode="erase" data-icon="trash" title="Pura rakenne (5)">Pura</button>
  </div>
  <div id="status">
@@ -150,12 +141,14 @@ window.addEventListener('error',e=>fail(e.error||e.message));
 <script>
 'use strict';
 (()=>{
+/* MEDIA */
 /* WORLD */
 /* LAND */
 /* REALWOOD */
 /* REALDATA */
 /* REALPOLES */
 /* METALWORK */
+/* ACCESSORIES */
 /* COMPONENTS */
 /* POLES */
 /* FARMS */
@@ -163,11 +156,13 @@ window.addEventListener('error',e=>fail(e.error||e.message));
 /* PICKING */
 /* CARTOGRAPHY */
 /* SCENE */
+/* LAMPS */
 /* SHAFTS */
 /* STAYS */
 /* NETWORK */
 /* ERECTION */
 /* SECTION */
+/* AUDIO */
 /* UI */
 /* BRACING */
 /* WORKSHOP */

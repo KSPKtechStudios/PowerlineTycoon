@@ -128,9 +128,9 @@ const makeRealPole=(()=>{
   }
   // Common clamp for outgoing low-voltage lines. Its socket is the game's
   // snap point. Put the transformer outlet behind the existing assembly.
-  function cableSocket(root,transformer){
+  function cableSocket(root,transformer,i){
     if(!rod){rod=new T.CylinderGeometry(1,1,1,12);block=new T.BoxGeometry(1,1,1)}
-    const y=transformer?5.03:7.25,side=transformer?-1:1;
+    const y=(transformer?5.03:7.25)-.49*i,side=transformer?-1:1;
     const pad=(g,mat,x,dy,z,w,h,d)=>{
       const part=new T.Mesh(g,material(mat));
       part.position.set(x,y+dy,z*side);
@@ -186,7 +186,8 @@ const makeRealPole=(()=>{
     }
     root.userData.hv=source.contacts.map(p=>V(...p));
     if(!tx)root.userData.armPitch=source.contacts[1][0]-source.contacts[0][0];
-    root.userData.lv=cableSocket(root,tx);
+    root.userData.rack=[0,1,2].map(i=>i<(n.runs||0)?cableSocket(root,tx,i):V(.35,(tx?4.85:7.07)-.49*i,tx?-.108:.108));
+    root.userData.lv=root.userData.rack[0];
     return root;
   }
   realPole.woodSurface=woodSurface;

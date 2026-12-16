@@ -74,6 +74,8 @@ const daylightPresets={
       horizon:0xf6d8b8,zenith:0x527bae,cloudTop:0xffdfa8,cloudBase:0xae97a0,glow:0xffad5d,cover:.09,shade:.25},
  dusk:{sky:0xffe6da,ground:0xb5a6a0,ambient:1.18,light:0xffb36e,power:3.85,dir:[-.23,.174,-.958],
       horizon:0xffd5a5,zenith:0x355d87,cloudTop:0xffdbac,cloudBase:0x916d70,glow:0xffb65d,cover:.025,shade:.23},
+ night:{sky:0x9ab3e4,ground:0x6d799a,ambient:.34,light:0x9bb7ff,power:.34,dir:[-.38,.69,.66],
+      horizon:0x263855,zenith:0x040d22,cloudTop:0x2a3952,cloudBase:0x0d1526,glow:0xbad6ff,cover:.24,shade:.13},
  cloud:{sky:0xe6f1ff,ground:0x99978c,ambient:2.44,light:0xfff9ec,power:.57,dir:[.61,.71,.44],
       horizon:0xbecdd5,zenith:0x748ea9,cloudTop:0xe3e8ec,cloudBase:0x8394a7,glow:0xe9f3ff,cover:1,shade:.07}
 };
@@ -150,6 +152,11 @@ function skyDome(){
    float disk=smoothstep(.99994,.999976,sun);
    col+=glow*(1.-cover)*haze*(.38+.28*lowSun)*pow(sun,420.)*(1.-.84*alpha);
    col+=glow*haze*(1.-.85*cover)*(1.-alpha*.94)*(.47*pow(sun,93.)+2.6*disk);
+   float night=1.-smoothstep(.04,.18,horizon.g);
+   vec2 cell=d.xz/(.25+h)*390.;
+   float seed=fract(sin(dot(floor(cell),vec2(12.9898,78.233)))*43758.5453);
+   col+=night*haze*(1.-alpha)*smoothstep(.994,1.,seed)*(1.-smoothstep(.02,.23,length(fract(cell)-.5)))*.65;
+   col+=night*glow*smoothstep(.99984,.99987,sun)*(1.-alpha);
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
  }`});
@@ -178,7 +185,7 @@ function skyReflection(s){
  `);
 }
 function simplifyMaterial(mat){
- if(mat.map||mat.transparent||!mat.isMeshStandardMaterial)return mat;
+ if(mat.map||mat.transparent||mat.userData.fixed||!mat.isMeshStandardMaterial)return mat;
  const type=(mat.metalness>.15?'metal':mat.roughness<.42?'shiny':'matte')+mat.side;
  if(!simMats.has(type))simMats.set(type,new T.MeshStandardMaterial({vertexColors:true,metalness:mat.metalness>.15?.31:0,roughness:mat.roughness<.42?.28:mat.metalness>.15?.53:.84,side:mat.side}));
  return simMats.get(type);
@@ -200,6 +207,7 @@ function batch(model){
      fine.matrixAutoUpdate=false;fine.matrix.copy(o.matrixWorld);
      fine.userData.level=1;fine.receiveShadow=fine.castShadow=true;
      res.add(fine);
+     if(!fitting.proxy(o.geometry.userData.fitting).length)return;
      if(!far.has(mat))far.set(mat,[]);
      for(const geometry of fitting.proxy(o.geometry.userData.fitting))
        far.get(mat).push({geometry,matrixWorld:o.matrixWorld,material:o.material});

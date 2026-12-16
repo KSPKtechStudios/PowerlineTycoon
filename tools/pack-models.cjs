@@ -1,8 +1,8 @@
 // Standalone game asset packer for the supplied GLB set. Positions stay Float32.
 // Merge by material group only. Every source triangle and split normal is retained.
-const fs=require('fs'),T=require('../vendor/three/three.min.js'),dir=__dirname+'/glb/';
+const fs=require('fs'),T=require('../vendor/three/three.min.js'),dir=process.argv[2]||__dirname+'/glb/';
 const groups=new Map(),assets={},sockets={};
-const sources=['kolmio_orsi_pylvas','kolmio_orsi_pylvas_kupari','kolmio_orsi_pylvas_kelo','posliinieristin_20kV','lasieristinketju','haruseristin'];
+const sources=['kolmio_orsi_pylvas','kolmio_orsi_pylvas_kupari','kolmio_orsi_pylvas_kelo','posliinieristin_20kV','lasieristinketju','haruseristin','kulmaorsi','kulmarulla','katuvalaisin_tasolasi_100W_SON'];
 for(const file of sources){
  const b=fs.readFileSync(dir+file+'.glb'),end=20+b.readUInt32LE(12),d=JSON.parse(b.toString('utf8',20,end));
  function read(i){
@@ -40,6 +40,13 @@ for(const file of sources){
      // The second unit is a translated instance of the first.
      if(/_2$/.test(name))return;
      key=/^Lasilautanen/.test(name)?'disc':/^[Aa]lasilmukka|Sokka_ala/.test(name)?'bottom':/^[Yy]läsilmukka|Sokka_ylä/.test(name)?'ring':'metal';
+   }else if(file==='kulmaorsi'){
+     if(/Pylväs_puu|hattu|Hatun/i.test(name))return;
+     key='elbow';
+   }else if(file==='kulmarulla'){
+     key=name==='Kumityyny'?'bumper':'roller';
+   }else if(file.startsWith('katu')){
+     key=/Tasolasi|Lamppu_SON/.test(name)?'lens':/Purkausputki/.test(name)?'arc':/Heijastin/.test(name)?'reflector':/tiiviste|kilpi/.test(name)?'seal':'housing';
    }else key=file.startsWith('pos')?'tp':'stay';
    const normalMatrix=new T.Matrix3().getNormalMatrix(mat);
    for(const p of d.meshes[n.mesh].primitives){
@@ -50,6 +57,7 @@ for(const file of sources){
        vec.fromArray(pos,j*3).applyMatrix4(mat);nor.fromArray(ns,j*3).applyNormalMatrix(normalMatrix);
        if(key==='arm')vec.y-=9.01;
        if(key==='stay')vec.y-=.09;
+       if(key==='elbow'){vec.y-=10;vec.z+=.143}
        for(let k=0;k<3;k++){
          buf.writeFloatLE(vec.getComponent(k),j*16+k*4);
          buf.writeInt8(Math.round(nor.getComponent(k)*127),j*16+12+k);
@@ -66,4 +74,10 @@ for(const [key,g] of groups){
  console.log(key,g.count,g.index.length/3);
  assets[key]=[Buffer.concat(g.chunks).toString('base64'),Buffer.from(Index.from(g.index).buffer).toString('base64'),Index.BYTES_PER_ELEMENT];
 }
+const extra={};
+for(const k of ['elbow','roller','bumper','lens','arc','reflector','seal','housing']){
+ if(!assets[k])throw Error('Missing '+k);
+ extra[k]=assets[k];delete assets[k];
+}
+fs.writeFileSync(__dirname+'/../src/accessories.js','Object.assign(workshopData,'+JSON.stringify(extra)+');\n');
 fs.writeFileSync(__dirname+'/../src/metalwork.js','const workshopData='+JSON.stringify(assets)+',armSockets='+JSON.stringify(sockets)+';\n');

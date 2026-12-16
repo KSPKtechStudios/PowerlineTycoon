@@ -1,15 +1,15 @@
 const motionPref=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 let minimal=false,lightKey='day',rulers=false,profileAuto=true,profilePinned=false,profileDraft=null,profileCache=null,shownPlot=null,plotAgain=false,tour=null;
 const reducedMotion=()=>minimal||!!motionPref?.matches;
-const lightNames={day:'Päivä',golden:'Iltavalo',dusk:'Auringonlasku',cloud:'Pilvinen'};
+const lightNames={day:'Päivä',golden:'Iltavalo',dusk:'Auringonlasku',night:'Yö',cloud:'Pilvinen'};
 try{minimal=localStorage.getItem('linjamaa.minimal')==='1';const key=localStorage.getItem('linjamaa.sun');if(Object.hasOwn(lightNames,key))lightKey=key}catch{}
 function lighting(key,now=false){
- lightKey=key;setDaylight(key,now||reducedMotion());$('lightName').textContent=lightNames[key];$('lightIcon').innerHTML=icon(key==='cloud'?'cloud':'sun');
+ lightKey=key;setDaylight(key,now||reducedMotion());$('lightName').textContent=lightNames[key];$('lightIcon').innerHTML=icon(key==='cloud'?'cloud':key==='night'?'moon':'sun');
  try{localStorage.setItem('linjamaa.sun',key)}catch{}
 }
 lighting(lightKey,true);
 $('hud').classList.toggle('still',reducedMotion());
-$('lightBtn').onclick=()=>lighting(({day:'golden',golden:'dusk',dusk:'cloud',cloud:'day'})[lightKey]);
+$('lightBtn').onclick=()=>lighting(({day:'golden',golden:'dusk',dusk:'night',night:'cloud',cloud:'day'})[lightKey]);
 $('ruler').classList.toggle('on',rulers);
 $('ruler').onclick=()=>{rulers=!rulers;$('ruler').classList.toggle('on',rulers)};
 function slideTool(){

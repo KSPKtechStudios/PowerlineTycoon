@@ -114,7 +114,7 @@ const highlight=$('points'), pen=highlight.getContext('2d');
 let pointsShowing=false;
 function markers(){
  const build=mode!=='look'&&!editing&&mode!=='survey';
- if(studio||tour||(view.r<49&&!build&&!mapPower)||$('hud').classList.contains('off')||editing){
+ if(!inSupports()&&(studio||tour||(view.r<49&&!build&&!mapPower)||$('hud').classList.contains('off')||editing)){
    if(pointsShowing)pen.clearRect(0,0,innerWidth,innerHeight);
    pointsShowing=false;return;
  }
@@ -125,6 +125,7 @@ function markers(){
    pen.setTransform(ratio,0,0,ratio,0,0);
  }
  pen.clearRect(0,0,innerWidth,innerHeight);
+ if(inSupports())return;
  const level=mapPower?1:clamp((view.r-50)/92,0,1);
  const project=new Map([...lookup.values()].map(n=>[n.id,to2(topPoint(n))]));
  if(level>0)for(const e of s.edges){
@@ -215,7 +216,7 @@ function hitTest(p,wires=false,allowFarm=false,posts=true){
    score=mode==='erase'?10:8;
    for(const e of s.edges){
      const a=visualOf(lookup.get(e.a)),b=visualOf(lookup.get(e.b));
-     const groups=spansBetween(a,b,e.v);
+     const groups=spansBetween(a,b,e.v,e.runs);
      if(view.r>72)groups.push([topPoint(lookup.get(e.a)),topPoint(lookup.get(e.b))]);
      for(const [u,w] of groups){
        const line=hanging(u,w,e.v,8).map(to2);
@@ -251,6 +252,7 @@ function clearLine(){
  lineStart=null;clearPreview();hints();
 }
 function cancelGesture(){
+ mixer.step(0,false);
  if(gesture&&canvas.hasPointerCapture(gesture.pointerId))canvas.releasePointerCapture(gesture.pointerId);
  gesture=null;mouse=null;previewDirty=false;canvas.style.cursor=cursor();
 }
@@ -265,7 +267,8 @@ function placement(p){
 }
 function refreshPreview(){
  clearPreview();previewDirty=false;
- if(studio||tour||!mouse||modal.open||editing||flight||pinch||gesture&&!['line','place'].includes(gesture.type))return;
+ if(studio&&!inSupports()||tour||!mouse||modal.open||editing||flight||pinch||gesture&&!['line','place'].includes(gesture.type))return;
+ if(inSupports()){hoverBrace(mouse);return}
  if(mode==='survey'){surveyHover(mouse);return}
  if(mode==='stay'){hoverBrace(mouse);return}
  if(mode==='look'){
@@ -335,11 +338,11 @@ canvas.addEventListener('pointerdown',e=>{
  }
  if(gesture)return;
  clearPreview();mouse=point2(e);
- const type=e.button===1?'pan':e.button===2||editing||studio?'orbit':mode==='look'?(view.r>32?'lookpan':'orbit'):mode==='line'?'line':mode==='erase'?'erase':'place';
+ const type=e.button===1?'pan':inSupports()&&e.button===0?'place':e.button===2||editing||studio?'orbit':mode==='look'?(view.r>32?'lookpan':'orbit'):mode==='line'?'line':mode==='erase'?'erase':'place';
  let start=type==='line'?(lineStart||positionForLine(mouse,false)):null;
  if(type==='line'&&!start){toast('Aloita pylväästä tai maastosta.',true);return}
  if(start?.insert?.reason){toast(start.insert.reason,true);return}
- const anchor=mode==='stay'&&type==='place'?anchorAt(mouse):-1;
+ const anchor=(inSupports()||mode==='stay')&&type==='place'?anchorAt(mouse):-1;
  gesture={type,start,last:mouse,origin:mouse,moved:false,pointerId:e.pointerId,button:e.button,anchor};
  if(anchor>=0)grabAnchor(anchor);
  canvas.setPointerCapture(e.pointerId);
@@ -395,6 +398,10 @@ canvas.addEventListener('pointerup',e=>{
    return;
  }
  if(g.type==='pan')return;
+ if(inSupports()){
+   if(p.x>$('studio').offsetWidth&&p.y>0&&p.y<innerHeight&&p.x<innerWidth)placeBrace(g,p);
+   return;
+ }
  if(p.x<0||p.y<0||p.x>innerWidth||p.y>innerHeight||document.elementFromPoint(p.x,p.y)?.closest('#editor,#dock,#nav,#finance,#top,#mini,#task,#routebar,#status,#buildShelf,#surveyPanel,#snapBox'))return;
  if(g.type==='line'){
    if(g.moved||lineStart){
@@ -406,7 +413,7 @@ canvas.addEventListener('pointerup',e=>{
      if(!supports(g.start,cfg.v)){toast('Valitse ensin oikea jännitetaso.',true);return}
      const error=!g.start.id&&legalPoint(makeNew(g.start,s.next));
      if(error){toast(error,true);return}
-     lineStart=g.start;hints();sound('toggle');
+     lineStart=g.start;hints();
    }
  }else if(g.type==='place'){
    if(mode==='survey'){if(!g.moved)surveyClick(p);return}
@@ -415,12 +422,13 @@ canvas.addEventListener('pointerup',e=>{
    const {point,insert,blocked}=placement(p);
    if(blocked){
      if(canConvert(blocked)){
-       const style={...cfg,yaw:lockedRotation?cfg.yaw:blocked.yaw};changeMode(mode,blocked,{style});return;
+       const kind=mode;openStudio(blocked);changePart('kind',kind);return;
      }
      toast(blocked.id?'Paikassa on jo pylväs.':'Johdon jännitetaso on eri.',true);return;
    }
    if(!point){toast('Valitse paikka maastosta.',true);return}
-   placeOne(point,insert);
+   const placed=placeOne(point,insert);
+   if(placed&&!e.shiftKey){changeMode('look');inspect(placed)}
  }else if(!g.moved)erase(hitTest(p,true));
 });
 canvas.addEventListener('pointerleave',()=>{if(!gesture){clearPreview();mouse=null;if(mode==='survey'){hoverPoint=null;readSurvey()}}});
@@ -442,7 +450,9 @@ window.addEventListener('keydown',e=>{
    return;
  }
  if(studio){
-   if(k==='k'&&!e.repeat){$('lightBtn').click();if(studio.photo)photoPanel();return}
+   if(k==='escape'&&inSupports()&&braceMoving>=0){cancelAnchor();return}
+   if(e.target.matches('input[type=number],input[type=text]')&&k!=='escape')return;
+   if(k==='k'&&!e.repeat){$('lightBtn').click();if(studio.photo)photoPanel();else if(studio.tab==='light')renderStudio();return}
    if(k==='escape'||k==='o'||k==='enter'){
      e.preventDefault();if(e.repeat)return;
      if(k==='escape'||k==='o'&&studio.photo)closeStudio();
@@ -479,7 +489,9 @@ window.addEventListener('keydown',e=>{
  if(k==='n'&&!$('buildShelf').hidden)$('snapButton').click();
  if(k==='p')$('sectionBtn').click();
  if(k==='k')$('lightBtn').click();
- if(k==='t')openBracing();
+ if(k==='t'&&lookup.get(selected)?.tx!=='tower'){
+   openStudio(lookup.get(selected));if(studio&&studio.draft.tx!=='tower')chooseStudioTab('stay');
+ }
  if(k==='j')goToDialog();
  if(k==='home')mapGo(0,0);
  if(k==='c'&&!editing)cloneNode(lookup.get(selected));
@@ -506,6 +518,7 @@ window.addEventListener('resize',()=>{$('task').hidden=false;hints()});
 let last=0,previewStamp=0,ready=false;
 function frame(now){
  const dt=last?Math.min(.08,(now-last)/1000):0;last=now;
+ mixer.step(now,!document.hidden&&!modal.open&&gesture?.type==='line'&&gesture.moved);
  if(document.hidden||modal.open){
    requestAnimationFrame(frame);return;
  }
@@ -516,7 +529,7 @@ function frame(now){
      if(!s.sandbox){const profit=Math.max(-s.cash,daily);s.cash+=profit;s.earned=(s.earned||0)+profit}
      counters();save();
    }
-   updateCamera(dt);stepDaylight(dt);stepConstruction(now);
+   updateCamera(dt);stepDaylight(dt);stepConstruction(now);streetLights.tick(dt);
    updateLand(view.x,view.z,view.r);refreshHouses(view.x,view.z);
    sky.material.uniforms.wind.value=(sky.material.uniforms.wind.value+dt*.000028)%1;
    if(previewDirty&&now-previewStamp>16){refreshPreview();previewStamp=now}
@@ -530,9 +543,9 @@ function frame(now){
      }
    }
    for(const g of spans.values()){
-     if(g.children.length!==4)continue;
+     if(g.children.length%4!==0)continue;
      const near=camera.position.distanceToSquared(g.children[0].geometry.boundingSphere?.center||V())<75*75;
-     for(let i=1;i<4;i++)g.children[i].visible=near;
+     for(let i=1;i<g.children.length;i++)if(i%4)g.children[i].visible=near;
    }
  }
  renderLandscape();

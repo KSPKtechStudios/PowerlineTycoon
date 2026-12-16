@@ -44,9 +44,13 @@ function cancelAnchor(){
  braceMoving=-1;clearBraceGhost();clearPreview();bracePanel();hints();
 }
 function changeSupports(items,cost,message){
+ if(studio){
+   braceTarget.guy='none';braceTarget.stays=items;braceMoving=-1;clearBraceGhost();
+   rebuildStudio();renderStudio();toast(message);return;
+ }
  if(!affordable(cost)){toast('Kassa ei riitä.',true);return}
  memo();pay(cost);braceTarget.guy='none';braceTarget.stays=items;
- rebuild(true);sound('build');cancelAnchor();toast(message+(cost&&!s.sandbox?'   −'+euros(cost):''));
+ rebuild(true);cancelAnchor();toast(message+(cost&&!s.sandbox?'   −'+euros(cost):''));
 }
 function grabAnchor(i){
  const a=supportList(braceTarget)[i];if(!a)return;
@@ -55,7 +59,7 @@ function grabAnchor(i){
 }
 function bracePanel(keep=null){
  const n=braceTarget;if(!n)return;
- const items=supportList(n),pan=$('bracing'),initial=items[braceMoving];
+ const items=supportList(n),pan=studio?$('studioSupports'):$('bracing'),initial=items[braceMoving];
  pan.innerHTML='<div class="switch"><button id="wireOption">Harus</button><button id="propOption">Tukipylväs</button></div>'+
  (paired(n)?'<div class="switch"><button id="leftLeg">Vasen jalka</button><button id="rightLeg">Oikea jalka</button></div>':'')+
  '<div class="row spread"><label for="heightCtrl">Kiinnityskorkeus</label><b id="heightLabel"></b></div><input id="heightCtrl" type="range" min="1.5" step="0.01" max="'+mountLimit(n)+'">'+
@@ -92,7 +96,7 @@ function bracePanel(keep=null){
  $('heightCtrl').oninput();
  for(const b of $$('[data-dragstay]'))b.onclick=()=>grabAnchor(+b.dataset.dragstay);
  for(const b of $$('[data-cutstay]'))b.onclick=()=>changeSupports(items.filter((a,i)=>i!==+b.dataset.cutstay),0,'Tuki poistettu');
- if($('finishBraces'))$('finishBraces').onclick=cancelEdit;
+ if($('finishBraces')){ $('finishBraces').hidden=!!studio;$('finishBraces').onclick=cancelEdit }
  if($('cancelAnchor'))$('cancelAnchor').onclick=cancelAnchor;
  if($('saveAnchor'))$('saveAnchor').onclick=applyValues;
 }
@@ -132,7 +136,7 @@ function previewBraceItem(a,bad){
 function hoverBrace(p){
  const i=anchorAt(p);
  if(i>=0&&braceMoving<0){canvas.style.cursor='grab';measure(p,'Siirrä tukea '+(i+1));return}
- const hit=hitTest(p).node;
+ const hit=studio?null:hitTest(p).node;
  if(hit&&hit!==braceTarget&&braceMoving<0&&hit.tx!=='tower'){
    hovered=hit;canvas.style.cursor='pointer';measure(p,'Valitse '+title(hit).toLowerCase());return;
  }
@@ -151,7 +155,7 @@ function commitBrace(a){
 }
 function placeBrace(g,p){
  if(g.anchor>=0&&!g.moved){grabAnchor(g.anchor);return}
- if(braceMoving<0){
+ if(!studio&&braceMoving<0){
    const hit=hitTest(p).node;
    if(hit&&hit!==braceTarget){openBracing(hit);return}
  }
@@ -159,7 +163,7 @@ function placeBrace(g,p){
  commitBrace(braceAt(p));
 }
 function drawBraces(){
- if(!braceTarget||mode!=='stay'||$('hud').classList.contains('off'))return;
+ if(!braceTarget||!inSupports()&&mode!=='stay'||$('hud').classList.contains('off'))return;
  const list=supportList(braceTarget),p=to2(parts.get(braceTarget.id).root.position);
  pen.save();pen.globalAlpha=1;
  if(p){
@@ -177,4 +181,4 @@ function drawBraces(){
    pen.font='bold 12px Segoe UI';pen.textAlign='center';pen.fillStyle='#242824';pen.fillText(String(i+1),q.x,q.y+4);
  });pen.restore();
 }
-$('stayTool').onclick=()=>openBracing();
+function inSupports(){return !!studio&&!studio.photo&&studio.tab==='stay'}

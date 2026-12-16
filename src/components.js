@@ -1,4 +1,4 @@
-// Shared buffers from the six supplied GLBs. +Y up, dimensions in metres.
+// Shared buffers from the nine supplied GLBs. +Y up, dimensions in metres.
 const fitting=(()=>{
  const T=THREE,cache=new Map(),finishes=new Map();
  function decode(key){
@@ -35,7 +35,14 @@ const fitting=(()=>{
    if(simplified.has(key))return simplified.get(key);
    const shapes=[];
    const tube=(r1,r2,h,y,x=0,z=0)=>shapes.push(new T.CylinderGeometry(r1,r2,h,10).translate(x,y,z));
-   if(key==='arm'){
+   if(key==='elbow'){
+     shapes.push(new T.BoxGeometry(2.35,.08,.08).translate(0,-.075,.143));
+     for(const x of [-1.14,0,1.14])shapes.push(new T.BoxGeometry(.07,.4,.07).translate(x,-.29,.143));
+   }else if(key==='roller')shapes.push(new T.BoxGeometry(.119,.123,.048).translate(0,-.046,0));
+   else if(key==='housing')shapes.push(new T.BoxGeometry(.71,.15,.32).translate(.29,.094,0));
+   else if(key==='lens')shapes.push(new T.BoxGeometry(.32,.01,.25).translate(.47,.007,0));
+   else if(['arc','reflector','bumper','seal'].includes(key))return [];
+   else if(key==='arm'){
      shapes.push(new T.BoxGeometry(1.3,.06,.06).translate(0,-.03,.123),new T.BoxGeometry(.06,1,.04).translate(0,.5,.121));
    }else if(key.startsWith('pin'))tube(.011,.011,.26,.085);
    else if(key==='cap')tube(.101,.107,.04,10);

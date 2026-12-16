@@ -641,6 +641,14 @@ const makePole = (() => {
       }
     }
     function LV(x,y,wallZ=0,wall=false) {
+      const rack=root.userData.rack=[];
+      for(let j=0;j<3;j++){
+        const dy=y-.49*j,dx=aFrame?legX(dy):x;
+        rack.push(j<(n.runs||0)?hookLV(dx,dy,wallZ,wall):V(dx+.365,dy-.115,(wall?wallZ:shaftRadius(dy))+.056));
+      }
+      return rack[0];
+    }
+    function hookLV(x,y,wallZ=0,wall=false){
       const z=wall?wallZ:shaftRadius(y);
       if(!wall)strap(x,y,.111);
       const s=V(x+.365,y-.115,z+.056);
@@ -863,7 +871,7 @@ const makePole = (() => {
       for(let i=0;i<4;i++){
         const p=pin((i-1.5)*.212,lid+.055,z-d*.244,.025,2,ceramic,.773);
         const shoulder=V(w*.62+i*.036,lid+.223+.069*i,z-d*.51);
-        cable(tar,.023,p,V(p.x+.049,lid+.341+i*.041,p.z),shoulder,
+        if(n.runs)cable(tar,.023,p,V(p.x+.049,lid+.341+i*.041,p.z),shoulder,
           V(w*.654+i*.027,lv.y+.36,lv.z-.16-i*.012),lv);
       }
       const cx=centers[0];
@@ -959,7 +967,21 @@ const makePole = (() => {
       if(aFrame)aHead();
       else for(const x of centers)shaft(x);
       if(!lvOnly){
-        if(kit){
+        if(layout==='cornerArm'&&plain&&!pair&&!aFrame){
+          fitting(root,'elbow',mods.dark?fitting.dark:fitting.steel,0,top);
+          root.userData.armWidth=2.35;
+          for(const [i,x] of [-1.2305,-.0905,1.2305].entries()){
+            const dir=V(x>0?1:-1,-.38,0).normalize();
+            const p=stringSet(V(x,top-.4305,.143),dir,high?3:2,i);
+            const q=new T.Quaternion().setFromUnitVectors(V(0,-1,0),dir);
+            q.multiply(new T.Quaternion().setFromAxisAngle(up,PI/2));
+            for(const [key,material] of [['roller',steel],['bumper',tar]]){
+              fitting(root,key,material,p.x,p.y,p.z).quaternion.copy(q);
+            }
+            hv.push(p.clone().addScaledVector(dir,.083));
+          }
+        }
+        else if(kit){
           const surface=mods.dark?fitting.dark:fitting.steel,width=1+(mods.spacing||0)/.6;
           fitting(root,'arm',surface,0,armY).scale.x=width;
           for(let i=0;i<3;i++){

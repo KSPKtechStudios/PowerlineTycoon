@@ -69,6 +69,7 @@ const makeFarm = (() => {
   const plaster=mat(0xaca99f,concrete), brick=mat(0xffffff,tiles);
   const trim=mat(0xf1eddc), chalk=mat(0xdddcca), pineEnd=mat(0xc69b69), logs=mat(0x705038,pine);
   const shadow=mat(0x392f2a), glass=mat(0xf0faff,reflected,.23,.12);
+  glass.name='Ikkunalasi';
   const iron=mat(0x363b3e,null,.56,.25), zinc=mat(0x929e9d,null,.56,.3);
   const reds=mat(0xa63626,pine), paintRed=mat(0xa43425);
   const wallColours=[0xad3f2d,0xecc270,0xb04630,0xeee4cc,0x993829,0xb4bdaf,0xeacf84];
