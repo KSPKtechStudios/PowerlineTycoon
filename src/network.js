@@ -1,28 +1,21 @@
-const MAIN='linjamaa.sarkilahti.3'+(location.hash==='#studio'?'.draft':'');
-const slotKey=i=>MAIN+(i?'.'+i:'');
-let slot=0;
-try{slot=clamp(parseInt(localStorage.getItem(MAIN+'.current'))||0,0,2)}catch{}
-let SAVE=slotKey(slot);
 const euros=n=>Math.round(n).toLocaleString('fi-FI')+' €', metres=n=>n>=1000?(n/1000).toLocaleString('fi-FI',{maximumFractionDigits:2})+' km':Math.round(n)+' m';
 const volts=v=>v===.23?'0,4 kV':v+' kV',dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const num=id=>String(id).padStart(3,'0');
-const fresh=(sandbox=false,empty=false)=>{
+const fresh=(sandbox=false,empty=false,seed=WORLD_SEED)=>{
  const nodes=[-90,-45,0,45,90].map((z,i)=>({x:0,z,id:i+1,v:20,kind:i===1?'switch':i?'pole':'source',pole:i===4?'a':i?'wood':'pair',arm:i===2?'wood':i>=3?'hook':'steel',guy:i===1?'single':'none',yaw:0,finish:i>2?'aged':'normal',ins:i===3?'glass':'white'}));
+ Object.assign(nodes[2],{real:'corner',variant:'A',guy:'double',arm:'steel'});
+ Object.assign(nodes[3],{arm:'kit',ins:'tp',mods:{wood:'kelo',cap:false}});
  const edges=nodes.slice(1).map(n=>({a:n.id-1,b:n.id,v:20,length:45,cost:0}));
- return {version:3,nodes:empty?nodes.slice(0,1):nodes,edges:empty?[]:edges,base:empty?0:180,cash:125000,next:6,day:1,elapsed:0,mission:0,sandbox};
+ return {version:3,seed:seedOf(seed),nodes:empty?nodes.slice(0,1):nodes,edges:empty?[]:edges,base:empty?0:180,cash:125000,next:6,day:1,elapsed:0,mission:0,sandbox};
 };
-function readSlot(i){
- try{const x=JSON.parse(localStorage.getItem(slotKey(i)));return x?.version===3&&x.nodes?.[0]?.kind==='source'&&Array.isArray(x.edges)?x:null}catch{return null}
-}
-function restore(){
- try{const s=JSON.parse(localStorage.getItem(SAVE));if(s?.version===3&&s.nodes[0]?.kind==='source'&&Array.isArray(s.edges))return s}catch{}
- return fresh();
-}
-let s=restore(),saving=true,rate=1,selected=s.nodes.find(n=>n.id===3)?.id||1,mode='look',editing=false;
+let s=loadedGame||fresh(),saving=true,rate=1,selected=s.nodes.find(n=>n.id===3)?.id||1,mode='look',editing=false;
 let lookup=new Map(),parts=new Map(),spans=new Map(),energy=new Map(),daily=0,total=0;
+let loadingMap=false;
 const historyBack=[],historyNext=[], snapshot=()=>JSON.stringify(s);
 function save(){
- try{localStorage.setItem(SAVE,snapshot());saving=true}catch{saving=false}
+ if(loadingMap)return;
+ try{localStorage.setItem(SAVE,JSON.stringify({...s,seed:WORLD_SEED,cameraView:{...(studio?.from||view)}}));saving=true}catch{saving=false}
+
 }
 function memo(anchor=null){
  historyBack.push({data:snapshot(),anchor});if(historyBack.length>45)historyBack.shift();historyNext.length=0;
@@ -34,7 +27,7 @@ function undo(redo=false){
  const entry=from.pop();
  to.push({data:snapshot(),anchor:lineStart?.id||null});s=JSON.parse(entry.data);s.day=oldDay;s.elapsed=oldTime;
  s.cash=Math.max(0,s.cash+earned-(s.earned||0));s.earned=earned;
- const current=mode,anchor=entry.anchor;
+ const current=mode,anchor=entry.anchor,braceId=braceTarget?.id;
  changeMode('look');selected=null;rebuild();
  if(['line','pole','tx','erase','switch'].includes(current)){
    changeMode(current);
@@ -44,16 +37,18 @@ function undo(redo=false){
      hints();
    }
  }
+ if(current==='stay'&&lookup.has(braceId))openBracing(lookup.get(braceId),true);
  toast(redo?'Tehty uudelleen':'Viimeisin työ kumottu');
 }
 const prices={wood:780,a:1410,pair:1590,concrete:1280,single:9300,tower:28900};
-const poleName={wood:'Puupylväs',a:'A-pylväs',pair:'Kaksoispylväs',concrete:'Betonipylväs'},txName={single:'Muuntajapylväs',pair:'Muuntajapylväikkö',tower:'Tornimuuntamo'};
-const armName={hook:'Koukkulinja',double:'Kaksoisorsi',pas:'PAS-orsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Yksipuolinen orsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
-const title=n=>n.kind==='switch'?'Erotinpylväs':n.kind==='source'?'Syöttöpiste':n.kind==='tx'?txName[n.tx]:n.kind==='farm'?'Pihapiiri':poleName[n.pole];
+const poleName={wood:'Puupylväs',a:'A-pylväs',pair:'H-pylväs',concrete:'Betonipylväs'},txName={single:'Yksipylväsmuuntamo',pair:'Kaksipylväsmuuntamo',tower:'Tornimuuntamo'};
+const armName={kit:'Kolmio-orsi 1 200 mm',branch:'Haaroitusorsi',vertical:'Pystyorsi',strain:'Kiristysorsi',suspension:'Orsi ja riippueristimet',hook:'Koukkuasennus',double:'Kaksoisorsi',pas:'PAS-kannatusorsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Yksipuolinen orsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
+const realName={straight:'Kannatuspylväs',corner:'Kulmapylväs',transformer:'Pylväsmuuntamo'};
+const title=n=>n.real?realName[n.real]+(n.real==='transformer'?'':' '+n.variant):n.kind==='switch'?'Erotinpylväs':n.kind==='source'?'Syöttöpiste':n.kind==='tx'?txName[n.tx]:n.kind==='farm'?'Pihapiiri':poleName[n.pole];
 function costOf(n){
  const base=n.kind==='switch'?4150:n.kind==='tx'?(n.tx==='pair'?15400:prices[n.tx]):prices[n.pole];
  if(n.kind==='tx'&&n.tx==='tower')return base+(n.v===45?2800:0);
- return base+(n.v===.23?-140:({wood:0,steel:110,side:230,delta:280,hook:60,double:310,pas:195})[n.arm])+(n.v===45?440:0)+({none:0,single:145,double:270})[n.guy];
+ return base+(n.stays?.reduce((p,a)=>p+(a.type==='wire'?145:420),0)||0)+(n.v===.23?-140:({wood:0,steel:110,branch:590,vertical:225,strain:415,suspension:980,side:230,delta:280,kit:330,hook:60,double:310,pas:195})[n.arm])+(n.v===45?440:0)+({none:0,single:145,double:270})[n.guy];
 }
 const lineRate=v=>v===.23?7:v===20?(cfg.arm==='pas'?17:13):23;
 const affordable=cost=>s.sandbox||s.cash>=cost;
@@ -117,7 +112,7 @@ function missionUI(stats,award){
 }
 function counters(){
  $('cash').textContent=s.sandbox?'∞ €':euros(s.cash);
- $('length').textContent=metres(total);
+ $('length').textContent=metres(total);$('numPoles').textContent=s.nodes.length;
  $('gain').textContent=s.sandbox?'Vapaa rakentelu':(daily>0?'+':'')+euros(daily)+' / pv';
  $('gain').style.color=daily<0&&!s.sandbox?'#ffb49a':'';
  $('date').textContent='Päivä '+s.day;
@@ -137,21 +132,39 @@ function makeReadable(mat){
 }
 makeReadable(cableMat);makeReadable(pasMat);makeReadable(amkaMat);
 function makeVisual(n){
- const root=batch(makePole(n));root.position.set(n.x,height(n.x,n.z),n.z);root.rotation.y=n.yaw||0;
+ const stays=n.stays||(!n.real&&n.guy!=='none'?supportList(n):null);
+ const source=stays?{...n,guy:'none'}:n;
+ const raw=n.real?makeRealPole(source):makePole(source);
+ if(stays?.length&&n.tx!=='tower')addStays(raw,n,stays.filter(a=>!isOriginalStay(n,a)));
+ const root=batch(raw);root.position.set(n.x,height(n.x,n.z),n.z);root.rotation.y=n.yaw||0;
  root.updateMatrixWorld(true);
  root.userData.id=n.id;
  const hv=root.userData.hv.map(v=>v.clone().applyMatrix4(root.matrixWorld)),lv=root.userData.lv.clone().applyMatrix4(root.matrixWorld);
- return {root,hv,lv,key:JSON.stringify(n)};
+ return {root,hv,lv,...extraEyes(root.userData,root.matrixWorld),key:JSON.stringify(n)};
 }
 function visualOf(n){
  return n.kind==='farm'?{lv:n.service,hv:[]}:parts.get(n.id)
 }
 function topPoint(n){const p=visualOf(n);return n.v===.23||n.kind==='farm'?p.lv:p.hv[1]}
+function extraEyes(data,matrix){
+ const info={};
+ for(const k of ['branchHV','backHV'])if(data[k])info[k]=data[k].map(p=>p.clone().applyMatrix4(matrix));
+ return info;
+}
+function headsFacing(a,b){
+ const h=a.hv;
+ if(!a.branchHV&&!a.backHV)return h;
+ const lateral=h[2].clone().sub(h[0]);lateral.y=0;lateral.normalize();
+ const dir=b.hv[1].clone().sub(h[1]);dir.y=0;dir.normalize();
+ if(a.branchHV&&Math.abs(lateral.dot(dir))>Math.SQRT1_2)return a.branchHV;
+ if(a.backHV&&dir.z*lateral.x-dir.x*lateral.z<0)return a.backHV;
+ return h;
+}
 function spansBetween(a,b,v){
  if(v===.23)return [[a.lv,b.lv]];
- const h=b.hv.slice();
- if(a.hv[0].distanceToSquared(h[2])+a.hv[2].distanceToSquared(h[0])<a.hv[0].distanceToSquared(h[0])+a.hv[2].distanceToSquared(h[2]))h.reverse();
- return a.hv.map((p,i)=>[p,h[i]]);
+ const left=headsFacing(a,b),right=headsFacing(b,a).slice();
+ if(left[0].distanceToSquared(right[2])+left[2].distanceToSquared(right[0])<left[0].distanceToSquared(right[0])+left[2].distanceToSquared(right[2]))right.reverse();
+ return left.map((p,i)=>[p,right[i]]);
 }
 function hanging(a,b,v,count,offset=0,phase=0){
  const d=Math.hypot(b.x-a.x,b.z-a.z),sag=clamp(d*d*(v===.23?.00079:.00057),.085,3.8);
@@ -183,6 +196,8 @@ function wireMesh(a,b,v,pas=false){
 }
 const edgeKey=e=>e.a+'-'+e.b+'-'+e.v+(e.pas?'-pas':'');
 function rebuild(award=false){
+ finishConstruction();profileCache=null;
+ refreshHouses(view.x,view.z,true);
  lookup=new Map([...s.nodes,...farms].map(n=>[n.id,n]));
  for(const [id,p] of parts)if(!lookup.has(id)){freeGroup(p.root);parts.delete(id)}
  const dirty=new Set();
@@ -202,18 +217,32 @@ function rebuild(award=false){
    }
  }
  for(const [k,g] of spans)if(!keep.has(k)){freeGroup(g);spans.delete(k)}
- clearTrees([...s.nodes,...farms],s.edges);
+ const cleared=[...s.nodes,...farms],corridors=[...s.edges];
+ for(const post of s.nodes){
+   for(const a of supportList(post)){
+     const id='support'+cleared.length;
+     cleared.push({id,x:post.x+a.dx,z:post.z+a.dz,kind:'support'});
+     corridors.push({a:post.id,b:id,v:.23});
+   }
+ }
+ clearTrees(cleared,corridors);
  renderer.shadowMap.needsUpdate=true;
  missionUI(electrify(),award);counters();save();
 }
 
 
-const standard={v:20,pole:'wood',arm:'wood',guy:'none',tx:'single',yaw:0,span:50,ins:'white',finish:'normal',manual:false,chain:true};
-let cfg={...standard};
+const standard={mods:undefined,stays:undefined,real:null,variant:'A',v:20,pole:'wood',arm:'wood',guy:'none',tx:'single',yaw:0,span:50,ins:'white',finish:'normal',manual:false,chain:true};
+let cfg={...standard,real:'straight',arm:'steel'};
 let lineStart=null,editNode=null,ghostCopies=[],wirePreview=null,moving=null,hovered=null,hoverWire=null,pinnedEdge=null;
 const ghostCache=new Map();
-const copyStyle=n=>({v:n.v,pole:n.kind==='pole'?n.pole:'wood',arm:n.arm,ins:n.ins||'white',finish:n.finish||'normal',guy:n.guy,tx:n.tx||'single',yaw:n.yaw||0});
+const copyStyle=n=>({mods:n.mods,real:n.real||null,variant:n.variant||'A',v:n.v,pole:n.kind==='pole'?n.pole:'wood',arm:n.arm,ins:n.ins||'white',finish:n.finish||'normal',guy:n.guy,tx:n.tx||'single',yaw:n.yaw||0});
 function normalizeStyle(kind){
+ if(kind==='tx'&&cfg.tx==='tower')cfg.stays=undefined;
+ if(cfg.real&&(cfg.v!==20||cfg.pole!=='wood'||cfg.arm!=='steel'||(cfg.real==='transformer'?(kind==='switch'||kind==='pole'||kind==='line'||cfg.tx!=='single'):(kind==='tx'||kind==='switch'))))cfg.real=null;
+ if(cfg.arm==='kit'&&(cfg.v===.23||cfg.pole!=='wood'||kind==='tx'||kind==='switch'))cfg.arm='steel';
+ if(cfg.arm==='strain'&&(cfg.v===.23||!['wood','concrete'].includes(cfg.pole)||kind==='tx'||kind==='switch'))cfg.arm='steel';
+ if(['branch','vertical'].includes(cfg.arm)&&(cfg.v!==20||!['wood','concrete'].includes(cfg.pole)||kind==='tx'||kind==='switch'))cfg.arm='steel';
+ if(cfg.arm==='suspension'&&(cfg.v!==45||cfg.pole!=='pair'||kind==='tx'||kind==='switch'))cfg.arm='steel';
  if((kind==='tx'||kind==='switch')&&cfg.v===.23)cfg.v=20;
  if(kind==='switch'||kind==='tx')cfg.pole='wood';
  if(cfg.v===.23&&cfg.pole==='a')cfg.pole='wood';
@@ -221,8 +250,8 @@ function normalizeStyle(kind){
  if(cfg.arm==='pas'&&(cfg.v!==20||!['wood','concrete'].includes(cfg.pole)||kind==='tx'||kind==='switch'))cfg.arm='steel';
 }
 function legalPoint(n){
- if(!n||Math.abs(n.x)>380||Math.abs(n.z)>380)return 'Paikka on rakennusalueen ulkopuolella.';
- if(Math.abs(n.x-roadX(n.z))<(n.tx==='tower'&&n.kind==='tx'?5.4:3.3))return 'Siirrä rakennetta tien sivuun.';
+ if(!n||!Number.isFinite(n.x)||!Number.isFinite(n.z))return 'Valitse paikka maastosta.';
+ if(Math.abs(nearRoad(n.x,n.z))<(n.tx==='tower'&&n.kind==='tx'?5.4:3.3))return 'Siirrä rakennetta tien sivuun.';
  if(farms.some(f=>Math.abs(n.x-f.x)<10&&Math.abs(n.z-f.z)<11))return 'Siirrä rakennetta kauemmas talosta.';
  if(s.nodes.some(t=>t.id!==n.id&&dist(n,t)<(t.kind==='tx'||n.kind==='tx'?6:4)))return 'Tässä on jo pylväs. Valitse se tai siirry kauemmas.';
  return '';
@@ -242,7 +271,7 @@ function align(yaw,base=0){
  return base+(d>PI/2?d-PI:d< -PI/2?d+PI:d);
 }
 function makeNew(p,id,kind='pole',yaw=cfg.yaw){
- return {id,x:p.x,z:p.z,kind,pole:cfg.pole,arm:cfg.arm,guy:cfg.guy,v:cfg.v,tx:kind==='tx'?cfg.tx:undefined,yaw,finish:cfg.finish,ins:cfg.ins,locked:mode!=='line'&&!!cfg.yaw};
+ return {id,x:p.x,z:p.z,kind,mods:cfg.mods,stays:cfg.stays?.map(a=>({...a})),real:cfg.real||undefined,variant:cfg.real?cfg.variant:undefined,pole:cfg.pole,arm:cfg.arm,guy:cfg.guy,v:cfg.v,tx:kind==='tx'?cfg.tx:undefined,yaw,finish:cfg.finish,ins:cfg.ins,locked:mode!=='line'&&!!cfg.yaw};
 }
 function spanProblem(a,b,v){
  const len=dist(a,b);if(len<5)return 'Pylväät ovat liian lähellä toisiaan.';
@@ -278,7 +307,7 @@ function overlaps(prev,n,v,omit=null){
 }
 // Find support positions along a straight run. Preserve spacing when avoiding a road or a roof.
 function routePoints(a,b,d,yaw){
- const max=cfg.span,count=cfg.manual?1:Math.ceil(d/max);
+ const max=cfg.span,count=cfg.manual?1:Math.ceil(d/max-1e-8);
  if(count<=1)return [];
  const from=t=>makeNew({x:mix(a.x,b.x,t/d),z:mix(a.z,b.z,t/d)},s.next+1,'pole',yaw);
  let first;
@@ -304,6 +333,7 @@ function design(a,b){
  if(!a||!b)return {error:'Valitse rakennuspaikka.'};
  if(!supports(a,cfg.v)||!supports(b,cfg.v))return {error:cfg.v===.23?'Valitse AMKA-lähdöksi muuntamo tai pylväs.':'Tässä on eri jännite. Vaihda linjan jännitettä.'};
  const d=dist(a,b);
+ if(d>1600)return {error:'Yksi veto voi olla 1,6 km. Jatka uudesta pisteestä.'};
  if(a.insert&&a.insert.e===b.insert?.e)return {error:'Tällä välillä on jo johto.'};
  for(const [end,other] of [[a,b],[b,a]])if(end.insert){
    const {e,reason}=end.insert;
@@ -359,7 +389,7 @@ function placeOne(p,insert=null,kind=mode){
  if(reason||!affordable(cost)){toast(reason||'Kassa ei riitä.',true);return}
  memo();pay(cost);s.nodes.push(n);s.next++;selected=n.id;
  if(insert)s.edges.splice(s.edges.indexOf(insert.e),1,...insert.edges);
- rebuild(true);clearPreview();sound('build');
+ rebuild(true);constructionMotion([n],insert?.edges||[]);clearPreview();sound('build');
  toast(title(n)+(insert?' lisätty linjaan':' rakennettu')+(s.sandbox?'':'  ·  −'+euros(cost)));
  return n;
 }
@@ -372,7 +402,7 @@ function commitLine(a,b){
  for(const n of plan.updates)Object.assign(lookup.get(n.id),n);
  const end=plan.chain[plan.chain.length-1];
  selected=end.kind==='farm'?a.id||null:end.id;
- rebuild(true);clearPreview();sound('build');
+ rebuild(true);constructionMotion(plan.nodes,plan.edges);clearPreview();sound('build');
  const on=plan.edges.every(edgeLive);
  toast(metres(plan.length)+'  ·  '+(on?'Linja käytössä':'Jännitteetön linja')+(s.sandbox?'':'  ·  −'+euros(plan.cost)));
  lineStart=cfg.chain&&end.kind!=='farm'?lookup.get(end.id):null;
@@ -394,6 +424,8 @@ previewLines.geometry.setAttribute('position',strokeBuffer);
 previewLines.frustumCulled=false;previewLines.renderOrder=10;previewLines.visible=false;scene.add(previewLines);
 let strokeCount=0,ghostCount=0,hiddenDrag=null;
 function clearPreview(){
+ workPoint=null;profileDraft=null;
+ clearBraceGhost();
  for(let i=0;i<ghostCount;i++)ghostCopies[i].visible=false;
  ghostCount=strokeCount=0;previewLines.visible=false;hovered=hoverWire=null;
  if(hiddenDrag){
@@ -404,7 +436,7 @@ function clearPreview(){
  $('measure').hidden=true;
 }
 function ghostAt(n,bad=false){
- const key=[n.kind,n.arm,n.pole,n.guy,n.tx,n.v,n.ins,n.finish,n.open].join('.');
+ const key=[JSON.stringify(n.mods),n.stays?JSON.stringify(n.stays):'',n.real,n.variant,n.kind,n.arm,n.pole,n.guy,n.tx,n.v,n.ins,n.finish,n.open].join('.');
  let proto=ghostCache.get(key);
  if(!proto){
    proto=makeVisual(n).root;ghostCache.set(key,proto);
@@ -417,11 +449,11 @@ function ghostAt(n,bad=false){
  if(!g){g=new T.Group();scene.add(g);ghostCopies.push(g)}
  if(g.userData.source!==proto){
    g.clear();g.userData.source=proto;
-   for(const child of proto.children)g.add(new T.Mesh(child.geometry,ghostMat));
+   for(const child of proto.children)if(child.userData.level!==1)g.add(new T.Mesh(child.geometry,ghostMat));
  }
  for(const p of g.children)p.material=bad?errorMat:ghostMat;
  g.visible=true;g.position.set(n.x,height(n.x,n.z),n.z);g.rotation.y=n.yaw||0;g.updateMatrixWorld(true);
- return {hv:proto.userData.hv.map(p=>p.clone().applyMatrix4(g.matrixWorld)),lv:proto.userData.lv.clone().applyMatrix4(g.matrixWorld)};
+ return {...extraEyes(proto.userData,g.matrixWorld),hv:proto.userData.hv.map(p=>p.clone().applyMatrix4(g.matrixWorld)),lv:proto.userData.lv.clone().applyMatrix4(g.matrixWorld)};
 }
 function markerAt(p){
  const el=$('measure');
@@ -448,6 +480,7 @@ function showPlan(a,b,mouse){
  const plan=design(a,b),bad=!!plan.error;
  if(plan.chain){
    const models=plan.chain.map(n=>lookup.has(n.id)?visualOf(lookup.get(n.id)):ghostAt(n,bad));
+   profileDraft={plan,models};
    for(const cut of plan.splits){
      const obj=models[plan.chain.indexOf(cut.n)];
      for(const id of [cut.e.a,cut.e.b])guide(obj,visualOf(lookup.get(id)),cut.e.v,bad);

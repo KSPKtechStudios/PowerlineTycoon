@@ -1,13 +1,11 @@
 // The terrain is piecewise linear. Walk grid crossings and each cell's
 // u + v = 1 diagonal in order, not a series of equally spaced ray samples.
 const {terrainHit,surfaceRoute}=(()=>{
-  // Match land.js, including the wider cell on either side of the inner grid.
-  const tick=i=>i < -80 ? -415 : i > 80 ? 415 : i*5;
-  const cell=(x,d)=>Math.min(80,Math.max(-81,d<0?Math.ceil(x/5)-1:Math.floor(x/5)));
+  const tick=i=>i*5,cell=(x,d)=>d<0?Math.ceil(x/5)-1:Math.floor(x/5);
   function walk(x,z,dx,dz,start,stop,visit){
     const sx=Math.sign(dx),sz=Math.sign(dz);
     let ix=cell(x+dx*start,dx),iz=cell(z+dz*start,dz),t=start;
-    while(t<stop && ix>=-81 && ix<=80 && iz>=-81 && iz<=80){
+    while(t<stop){
       const x0=tick(ix),x1=tick(ix+1),z0=tick(iz),z1=tick(iz+1);
       const tx=sx?((sx>0?x1:x0)-x)/dx:Infinity;
       const tz=sz?((sz>0?z1:z0)-z)/dz:Infinity;
@@ -26,25 +24,13 @@ const {terrainHit,surfaceRoute}=(()=>{
   }
   function terrainHit(ray){
     const {x,y,z}=ray.origin,{x:dx,y:dy,z:dz}=ray.direction;
-    let start=0,stop=Infinity;
-    // Clip first so that the camera can be well outside the playable map.
-    if(dx===0){if(Math.abs(x)>410)return null}
-    else{
-      const u=(-410-x)/dx,v=(410-x)/dx;
-      start=Math.max(start,Math.min(u,v));stop=Math.min(stop,Math.max(u,v));
-    }
-    if(dz===0){if(Math.abs(z)>410)return null}
-    else{
-      const u=(-410-z)/dz,v=(410-z)/dz;
-      start=Math.max(start,Math.min(u,v));stop=Math.min(stop,Math.max(u,v));
-    }
-    if(stop<start)return null;
+    const start=0,stop=3500;
+    if(dy>=0&&y>=85)return null;
     const point=t=>new THREE.Vector3(x+t*dx,y+t*dy,z+t*dz);
     const gap=t=>y+t*dy-height(x+t*dx,z+t*dz);
     let prev=start,above=gap(start),hit=null;
     if(above<0)return null; // A nearer slope already hides the play area.
     if(above===0)return point(start);
-    if(!Number.isFinite(stop))return dy<0?point(start-above/dy):null;
     walk(x,z,dx,dz,start,stop,t=>{
       const next=gap(t);
       if(next<=0){

@@ -1,0 +1,198 @@
+frame(1);frame(20);
+assert.equal(s.nodes.length,5);assert.equal(total,180);
+console.log('Startup',s.nodes.length,farms.length,parts.size);
+const initialCash=s.cash;
+function closedSurface(name,g){
+ const p=g.attributes.position.array,idx=g.index.array,ids=[],v=new Map(),edges=new Map();
+ for(let i=0;i<p.length;i+=3){
+   const key=p[i]+','+p[i+1]+','+p[i+2];
+   if(!v.has(key))v.set(key,v.size);
+   ids.push(v.get(key));
+ }
+ function edge(a,b){
+   if(a===b)return;
+   const key=Math.min(a,b)*v.size+Math.max(a,b),balance=(edges.get(key)||0)+(a>b?1:-1);
+   if(balance)edges.set(key,balance);else edges.delete(key);
+ }
+ for(let i=0;i<idx.length;i+=3){
+   const a=ids[idx[i]],b=ids[idx[i+1]],c=ids[idx[i+2]];
+   edge(a,b);edge(b,c);edge(c,a);
+ }
+ assert.equal(edges.size,0,'Open edges at '+name);
+}
+const sampleRoot=new T.Group();
+for(const [key,count] of Object.entries({kelo:105584,cu:92404,pine:64098,cap:3702,tp:84476,disc:62080,stay:30568})){
+ const item=fitting(sampleRoot,key,key==='disc'?fitting.glass:fitting.tp);
+ assert.equal(item.geometry.index.count,count*3);assert.equal(item.material.transparent,false);
+ closedSurface(key,item.geometry);
+}
+for(const real of ['corner','straight','transformer'])for(const variant of 'ABCD'){
+ const root=makeRealPole({...s.nodes[2],real,variant,guy:'none'});
+ assert.ok(root.userData.footToTop>10);
+ if(real!=='transformer'){
+   assert.equal(root.userData.armPitch,1.1);
+   assert.ok(Math.abs(root.userData.armWidth-2.32)<.001);
+ }
+ for(const child of root.children)if(['Eristin_Valk','white','Hattu'].includes(child.material.name)||child.material.map)closedSurface(child.material.name,child.geometry);
+}
+const kit=makePole(s.nodes[3]),ceramics=kit.children.filter(c=>c.geometry?.userData.fitting==='tp');
+assert.equal(ceramics.length,3);
+for(const [i,o] of ceramics.entries()){
+ const pos=V(...armSockets[i]);pos.y+=9.01;
+ assert.ok(o.position.distanceTo(pos)<.00001);
+}
+assert.equal(kit.children.filter(m=>m.geometry?.userData.fitting?.startsWith('pin')).length,3);
+console.log('Full mesh topology, end caps, original sockets and opaque surfaces passed');
+const optsBefore=quality;
+quality='ultra';resize();assert.equal(sun.shadow.mapSize.x,4096);assert.deepEqual(imageSize(1920,1080),[3840,2160]);
+assert.deepEqual(imageSize(320,180,true),[3840,2160]);assert.deepEqual(imageSize(160,200,true),[3072,3840]);
+const oldCam={...view};
+lighting('dusk',true);view.yaw=Math.atan2(-sunVec.x,-sunVec.z);view.pitch=-Math.asin(sunVec.y);setCam();
+const passes=renderer.passes,allMeshes=[];scene.traverse(o=>{if(o.isMesh)allMeshes.push([o,o.material,o.visible])});
+renderLandscape();
+assert.equal(renderer.passes,passes+4);assert.equal(renderer.target,null);
+for(const [obj,mat,v] of allMeshes){assert.equal(obj.material,mat);assert.equal(obj.visible,v)}
+quality=optsBefore;resize();Object.assign(view,oldCam);setCam();lighting('day',true);
+console.log('UHD frame sizing, shadow map, sun mask and render-state restore passed');
+const oldModel=snapshot();
+const pickControl=(key,value)=>$$('[data-'+key+']').find(x=>x.dataset[key]===value);
+$('placeMenu').click();assert.ok(!$('placeList').hidden);
+pickControl('mode','pole').click();assert.equal(mode,'pole');assert.ok($('placeList').hidden);
+pickControl('mode','survey').click();assert.equal(mode,'survey');
+pickControl('survey','area').click();assert.equal(surveyType,'area');
+$('snapButton').click();assert.ok(!$('snapBox').hidden);
+const wireBox=pickControl('snap','wire');wireBox.checked=false;wireBox.onchange();
+assert.ok(!snap.wire&&pickControl('snap','mid').disabled);
+$('snapReset').click();assert.ok(snap.wire&&!pickControl('snap','mid').disabled);
+$('snapClose').click();assert.ok($('snapBox').hidden);
+pickControl('survey','line').click();assert.equal(surveyType,'line');
+console.log('Toolbar, placement, survey and snapping controls passed');
+const origin={x:0,z:0},east={x:30,z:0},north={x:30,z:-40};
+assert.equal(bearings(origin,east),90);
+assert.equal(bearings(east,north),0);
+assert.ok(dist(projected(east,0,40),north)<1e-8);
+const reading=surveyStats([origin,east,north],true);
+assert.equal(reading.area,600);assert.equal(reading.length,120);
+const wireTest=spanMetrics(s.edges[0]);assert.ok(wireTest.sag>0&&wireTest.lowest.gap>0&&wireTest.length>135);
+surveyPoints=[origin,east,north];surveyType='area';readSurvey();$('surveyDone').click();frame(21);
+assert.ok(surveyFixed);$('surveyBack').click();assert.equal(surveyPoints.length,2);
+$('setVector').click();$('vectorD').valueAsNumber=40;$('vectorA').valueAsNumber=0;$('vectorApply').click();assert.equal(surveyPoints.length,3);
+surveyType='wire';fixedSpan=wireTest;readSurvey();frame(22);surveyType='line';changeMode('look');
+snap.grid=5;assert.equal(groundSnap({x:4,z:6}).z,5);
+const testPen=$('dimensions').getContext('2d');
+drawSnapGuide(testPen,groundSnap({x:4,z:6}));
+drawSnapGuide(testPen,lookup.get(3));
+assert.equal(routePoints(origin,east,cfg.span+1e-10,0).length,0);
+snap.grid=0;snap.angle=45;snap.length=5;
+const snapped=groundSnap({x:11,z:1},origin);assert.ok(dist(snapped,{x:10,z:0})<1e-6);
+snap.angle=0;snap.length=0;snap.square=true;
+assert.ok(Math.abs(groundSnap({x:30.3,z:-20},east,origin).x-30)<1e-6);
+snap.road=true;const lane={x:roadX(0,0)+5.7,z:0};assert.ok(Math.abs(nearRoad(groundSnap(lane).x,0)-6)<.00001);
+precise=true;assert.equal(groundSnap(lane),lane);precise=false;snap={...snapDefaults};
+assert.equal(s.nodes.length,5);assert.equal(s.cash,initialCash);
+console.log('Survey, polygon, exact vector, span metrics, grid, angles, road and bypass passed');
+inspect(lookup.get(3));frame(25);assert.equal($('sectionPanel').hidden,false);
+$('closeSection').click();frame(27);assert.ok($('sectionPanel').hidden);
+startTour();assert.ok(tour.length>160);stepTour(1.7);stepTour(.3);assert.ok(tour.distance>0);stopTour();
+lighting('golden',true);assert.equal(sun.intensity,3.58);lighting('day',true);
+openStudio(lookup.get(3));
+changePart('wood','cu');changePart('arm','kit');changePart('ins','tp');
+changePart('phase','0');changePart('ins','glass');frame(30);
+assert.equal(studio.draft.mods.pins[0],'glass');assert.equal(studio.draft.mods.pins[2],'tp');
+assert.equal(studio.draft.stays.length,2);
+studio.tab='pins';renderStudio();focusStudio('pins');flight.duration=1;flight.time=0;frame(31);
+phaseHandles();assert.equal($('handles').hidden,false);
+const grip=$('grip0');grip.onpointerdown({preventDefault(){},pointerId:1,clientY:100});grip.onpointermove({clientY:59});grip.onpointerup();
+assert.ok(studio.draft.mods.offsets[0]>0);assert.equal(studio.draft.mods.offsets[1],0);
+const first=studio.visual.hv[0].clone();
+const shot=to2(first);assert.ok(shot&&shot.x>640);
+const root4=parts.get(4).root;assert.ok(root4.children.some(m=>m.userData.level===1));assert.ok(root4.children.some(m=>m.userData.level===-1));
+assert.equal(studio.wires.length,2);compareStudio(true);assert.ok(parts.get(3).root.visible);compareStudio(false);
+assert.equal(lookup.get(3).real,'corner');
+$('photoTune').click();frame(34);assert.ok(studio.crop.w>350);expose();assert.ok(camera.view.enabled);closeStudio();frame(37);assert.equal(studio.photo,false);
+closeStudio(true);assert.equal(camera.view.enabled,false);assert.equal(lookup.get(3).arm,'kit');
+assert.ok(JSON.parse(localStorage.getItem(SAVE)).nodes[2].mods.pins);
+assert.deepEqual(lookup.get(4).mods,{wood:'kelo',cap:false});undo();assert.equal(lookup.get(3).real,'corner');
+openStudio(lookup.get(3));changePart('arm','strain');closeStudio();assert.equal(lookup.get(3).real,'corner');
+assert.equal(s.cash,initialCash);
+console.log('Studio, camera frustum, phase edits, preview, supports, save, undo and chart passed');
+for(const i of [1,2,3,4,5]){
+ openStudio(lookup.get(i));changePart('ins','tp');changePart('dark','yes');changePart('egg','brown');frame(40);
+ assert.ok(Number.isFinite(quote()));assert.ok(studio.visual.hv.every(p=>Number.isFinite(p.y)));closeStudio();
+}
+const line20=makePole({...s.nodes[4],pole:'wood',arm:'strain',mods:{chain:true}});
+const line45=makePole({...s.nodes[4],v:45,pole:'wood',arm:'strain',mods:{chain:true}});
+const discs=g=>{let count=0;g.traverse(o=>{if(o.material===fitting.glass)count++});return count};
+assert.equal(discs(line20),12);
+assert.equal(discs(makePole({...s.nodes[4],pole:'wood',arm:'strain',mods:{chain:true,counts:[2,3,4],strings:[true,false,true]}})),12);assert.equal(discs(line45),18);console.log('Glass strings 2/3 units passed');
+openBracing(lookup.get(3),true);
+assert.equal(supportList(braceTarget).length,2);
+assert.ok(supportList(braceTarget).every(a=>isOriginalStay(braceTarget,a)));
+commitBrace({type:'prop',dx:-3.2,dz:4.7,lift:7.8,leg:0});
+assert.equal(braceTarget.stays.length,3);
+assert.equal(s.cash,initialCash-420);
+grabAnchor(0);commitBrace({type:'wire',dx:1.75,dz:-5.3,lift:8.1,leg:0});
+assert.equal(braceTarget.stays[0].dx,1.75);undo();assert.equal(braceTarget.stays[0].dx,6.6);
+undo(true);assert.equal(braceTarget.stays[0].dx,1.75);
+const old=JSON.parse(localStorage.getItem(SAVE));assert.equal(old.nodes[2].stays[0].type,'wire');
+cancelEdit();assert.equal(mode,'look');
+console.log('Custom supports, relocation, undo, redo & save passed');
+for(const i of [1,2,3,4,5]){
+ openBracing(lookup.get(i),true);
+ const length=supportList(braceTarget).length;
+ $('stayAngle').value='270';$('stayDist').value='4.75';$('placeExact').click();
+ assert.equal(braceTarget.stays.length,length+1);
+ assert.ok(Math.abs(braceTarget.stays[length].dx+4.75)<.00001);
+ grabAnchor(length);$('stayAngle').value='45';$('stayDist').value='6';
+ $('saveAnchor').click();assert.ok(Math.abs(braceTarget.stays[length].dz+6/Math.SQRT2)<.00001);
+}
+console.log('5 support layouts and exact bearing entry passed');
+for(const [i,[name,,kind,style]] of presets.entries()){
+ const spec={...standard,...style,kind:kind==='line'?'pole':kind,id:3,x:0,z:0};
+ for(const variant of (style.real&&!style.tx?'ABCD':'A')){
+  spec.variant=variant;if(spec.real)spec.guy=variantGuy(spec.real,variant);
+  for(const custom of [false,true]){
+   const n={...spec};if(custom&&n.tx!=='tower')n.stays=[{type:'wire',dx:4.3,dz:-2.77,lift:6.5,leg:-1},{type:'prop',dx:-6,dz:-4.6,lift:6.8,leg:1}];
+   const p=makeVisual(n);const data=describeModel(n,p.root);
+   assert.ok(!/NaN|undefined|Infinity/.test(data.table+data.brief+phaseDrawing(p.root.userData.hv)),name);
+   assert.equal(p.hv.length,3);assert.ok(Number.isFinite(costOf(n)),name);assert.ok(!structureArt(n).includes('NaN'));
+   for(const g of p.root.children)assert.ok(Number.isFinite(g.geometry.boundingSphere.radius));
+   freeGroup(p.root);
+  }
+  changeMode(kind,null,{style:spec});
+ }
+}
+openSheet(lookup.get(3));assert.ok($('modal').open);modal.close();
+paintPortrait();assert.ok(pictureCache.size);
+console.log('Models, specification tables and portrait pipeline verified',presets.length);
+changeMode('look');catalog();
+$('catalogSearch').value='AMKA';$('catalogSearch').oninput();
+assert.equal($$('[data-model]').length,1);assert.equal($('modelName').textContent,'AMKA');
+$('catalogSearch').value='-no-such-product-';$('catalogSearch').oninput();assert.ok($('technical').hidden);
+$('catalogSearch').value='';$('catalogSearch').oninput();pickControl('group','2').click();
+assert.ok($$('[data-model]').every(b=>presets[+b.dataset.model][3].v===45));
+$('choose').click();assert.equal(cfg.v,45);assert.equal(mode,'line');
+console.log('Catalog search, voltage filters, empty results and selection passed');
+changeMode('line',null,{style:{...standard,real:'straight',arm:'steel'}});
+const a=lookup.get(3);assert.ok(commitLine(a,{x:52,z:0}));assert.equal(s.edges.length,6);
+assert.ok(commitLine(lineStart,{x:103,z:0}));assert.equal(s.edges.length,8);
+for(const g of [...spans.values(),parts.get(lineStart.id).root]){
+ for(const mesh of g.children){
+  const shader={...T.ShaderLib.standard,uniforms:{}};
+  mesh.material.onBeforeCompile(shader,renderer);
+  if(shader.uniforms.uWorks){assert.ok(shader.uniforms.uWorksBase);assert.ok(shader.vertexShader.includes('vSweep'))}
+ }
+}
+stepConstruction(performance.now()+5000);
+const end=lineStart;
+const ins=insertion({edge:s.edges[1],t:.55},{x:0,z:-20},'pole');
+assert.ok(ins&&!ins.reason);assert.ok(commitLine(end,{x:ins.n.x,z:ins.n.z,insert:ins}));
+assert.ok(energy.get(lineStart.id).has(20));console.log('Line splice & build',s.nodes.length);
+changeMode('look');mini(true);
+mapGo(3200,-7200);frame(53);frame(70);
+assert.equal(view.x,3200);assert.equal(view.z,-7200);assert.ok(farms.some(f=>f.x>2500));
+changeMode('pole');const n=placeOne(V(3300,0,-7200));assert.ok(n?.id);
+openBracing(n,true);commitBrace({type:'prop',dx:2.6,dz:-5,lift:7.5,leg:0});assert.equal(n.stays.length,1);
+mapGo(0,0);frame(180);mapGo(3300,-7200);frame(220);assert.equal(lookup.get(n.id).stays[0].dz,-5);
+console.log('Travel, land and remote build passed',view.x,view.z);
+settings();assert.ok($('seedInput'));console.log('Seed',WORLD_SEED);

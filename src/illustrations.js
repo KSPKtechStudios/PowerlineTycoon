@@ -6,16 +6,17 @@ function structureArt(spec={},compact=false){
   const breaker=kind==='switch'||kind==='source',equipment=transformer||breaker;
   const pair=kind==='source'||(transformer?tx==='pair':kind!=='switch'&&pole==='pair');
   const aFrame=kind==='pole'&&pole==='a',lv=kind==='pole'&&+v===.23;
-  const side=arm==='side',hook=arm==='hook',delta=arm==='delta',pas=arm==='pas';
+  const side=arm==='side',hook=arm==='hook',delta=arm==='delta'||arm==='kit',pas=arm==='pas';
   const head=spec.detail==='head'&&!equipment&&!lv;
-  const hub=side?pair?32:25:50;
+  const vertical=arm==='vertical',suspension=arm==='suspension';
+  const hub=vertical?32:side?pair?32:25:50;
   const legs=pair?[hub-17,hub+17]:aFrame?[hub-2.6,hub+2.6]:[hub];
   const xFeet=legs.map(x=>aFrame?hub+(x<hub?-17:17):x);
   const y=delta?34:arm==='double'?28:22;
   const ink='#294253',metal='#708995',shine='#c7d9de',light='#eff6f5',
     ochre='#d69725',lead='#45616f',rust='#945638',green='#638384';
   const [shaft,edge,glint]=pole==='concrete'&&kind==='pole'
-    ?['#a6b1b2','#596f78','#e5ecee']:finish==='aged'
+    ?['#a6b1b2','#596f78','#e5ecee']:spec.mods?.wood==='kelo'||finish==='aged'
     ?['#918d81','#575952','#d3c9b9']:['#ac7f52','#664d3c','#e4bc81'];
   const w=compact?1.8:1.28;
   let svg='';
@@ -50,6 +51,17 @@ function structureArt(spec={},compact=false){
     path('M'+(left+1)+' '+(Y+.9)+'H'+(right-1),timber?glint:shine,.8);
     if(!compact&&timber)path('M'+(left+2)+' '+(Y+2.7)+'h12m4 0h8M'+(right-14)+' '+(Y+2.7)+'h8',edge,.5);
   }
+  function chain(x,y,angle,count,scale=1){
+    const body=ins==='glass'?'#65b6aa':ins==='brown'?'#906148':'#f9f8ee';
+    svg+='<g transform="translate('+x+' '+y+') rotate('+angle+') scale('+scale+')">';
+    path('M0 0v'+(count*4.4+6),ink,2.1);
+    for(let i=0;i<count;i++){
+      const dy=1.5+4.4*i;
+      path('M-1 '+dy+'h2l2.4 2.8h-6.8Z',ink,.87,body);
+    }
+    box(-1.9,count*4.4+2,3.8,2.1,metal,ink,.88);
+    svg+='</g>';
+  }
   function guyWire(fx,tx0,ty){
     const dx=tx0-fx,dy=ty-100;
     const q=t=>(fx+t*dx)+' '+(100+t*dy);
@@ -78,7 +90,6 @@ function structureArt(spec={},compact=false){
     box(38,46,16,11,'#edd5b3');
     box(40,47,12,9,ink);
     path('M41 49h10m-10 2h10m-10 2h10',metal,1);
-    path('M48 75l4 7h-8Z',ink,.65,'#ffd055');
     disc(53,88,1.2,shine);
     path('M27 37 50 22 73 37v2H27Z',ink,1.4,metal);
     path('M50 22 64 37H38Z',ink,.9,lead);
@@ -87,7 +98,7 @@ function structureArt(spec={},compact=false){
     beam(26,74,16);
     for(const x of [30,50,70])bushing(x,16,ins,.86);
   }else{
-    const capY=lv?16:hook?16:delta?14:side||pair?y-2:y-5;
+    const capY=lv?16:hook?16:delta?14:suspension?11:side||pair?y-2:y-5;
     if(guy!=='none'){
       const first=side?96:5;
       guyWire(first,side?legs.at(-1):legs[0],y+12);
@@ -115,6 +126,33 @@ function structureArt(spec={},compact=false){
       path('M7 24Q29 35 '+(x+10)+' 23Q80 27 93 22',metal,1);
       box(x+7,20,8,7,lead,ink,1,1.5);
       path('M'+(x+10)+' 21v5',shine,1.3);
+    }else if(suspension){
+      path('M23 15L33 32M77 15L67 32M33 16L67 42M67 16L33 42',lead,2.1);
+      beam(8,92,13);
+      for(const x of legs){bolt(x,14.4);bolt(x,32);bolt(x,42)}
+      for(const x of [14,50,86]){
+        chain(x,16,0,4);
+        path('M'+(x-3)+' 38.5h6',ink,2.2);
+      }
+    }else if(vertical){
+      for(let i=0;i<3;i++){
+        const x=60+i*2,h=50-i*17;
+        path('M32 '+(h+9)+'L'+(x-3)+' '+(h+1),lead,2);
+        beam(30,x+4,h);
+        bushing(x,h,ins,1.02);
+        bolt(32,h+1.6);bolt(32,h+9);
+      }
+    }else if(arm==='strain'){
+      path('M32 22L50 40L68 22M50 23V15',lead,1.85);
+      beam(18,82,20);
+      beam(15,79,25);
+      for(const x of [25,50,75]){
+        chain(x+2,20,-154,3,.75);
+        chain(x,28,26,3,.88);
+        if(x!==50)path('M'+(x+8.3)+' 7Q'+(x+17)+' 48 '+(x-7)+' 42',ink,1.5);
+      }
+      bushing(50,17,ins,.96);
+      path('M56 7Q48 3 48 13L43 42',ink,1.1);
     }else if(hook){
       // Staggered bell insulators on separate swept hooks, no crossarm.
       path('M51 25C58 25 57 34 64 34Q70 34 70 29M48 39C40 39 40 49 34 49Q28 49 28 44',ink,2.5);
@@ -143,13 +181,24 @@ function structureArt(spec={},compact=false){
       beam(left,right,y,arm==='wood');
       for(const x of legs)bolt(x,y+1.9);
       xs.forEach((x,i)=>{
-        const centre=i===1&&!side&&!pas&&(delta||(!pair&&arm!=='double'));
+        const centre=i===1&&!side&&!pas&&delta;
         const base=centre?capY:y;
         pins.push([x,base]);
         bushing(x,base,ins,+v===45?1.15:1);
         if(pas)disc(x,base-10.5,2.1,ink);
         if(!centre)bolt(x,y+2);
       });
+      if(arm==='branch'){
+        path('M28 34L50 53L72 45',lead,1.72);
+        path('M24 33L77 44',ink,4.2);
+        path('M24 33L77 44',metal,2.25);
+        for(let i=0;i<3;i++){
+          const x=29+i*20,h=34+i*4;
+          chain(x,h,-48,3,.82);
+          const [sx,sy]=pins[i];
+          path('M'+sx+' '+(sy-10)+'C'+(sx-5)+' '+(h-10)+' '+(x+17)+' '+(h-11)+' '+(x+11)+' '+(h+10),ink,compact?1.56:1.04);
+        }
+      }
     }
     if(equipment){
       const barY=delta?50:arm==='double'?47:43;
@@ -177,7 +226,6 @@ function structureArt(spec={},compact=false){
           disc(69,lid-4,4,metal,ink,1.5);
           path('M40 '+(lid+16)+'H60',ink,2);
         }else beam(29,71,lid+16);
-        if(!compact)path('M50 '+(lid+5)+'l3.5 6h-7Z',ink,.6,'#ffd15e');
       }else{
         path('M31 '+(barY+2)+'L45 '+(barY+9)+'v27M69 '+(barY+2)+'L55 '+(barY+9)+'v27',lead,1.8);
         box(43,78,14,10,green,ink,1.4);
@@ -186,6 +234,6 @@ function structureArt(spec={},compact=false){
       }
     }
   }
-  const view=head?(hook?'16 0 68 64':side?'6 1 92 64':'7 0 86 64'):'0 0 100 108';
+  const view=head?(hook?'16 0 68 64':vertical?'13 0 68 64':side?'6 1 92 64':suspension?'4 0 92 64':'7 0 86 64'):'0 0 100 108';
   return '<svg class="structure-art" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="'+view+'" preserveAspectRatio="xMidYMid meet"><g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">'+svg+'</g></svg>';
 }

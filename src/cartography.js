@@ -1,85 +1,61 @@
-// North-up inset. Only the land survey is cached; the network lives on top.
-function drawMapBase(ctx,w,h){
-  if(w<=0||h<=0)return;
-  let base=drawMapBase.cache;
-  if(!base || base.width!==w || base.height!==h){
-    const sheet=document.createElement('canvas'),size=800;
-    sheet.width=sheet.height=size;
-    const c=sheet.getContext('2d',{alpha:false,willReadFrequently:true});
-    const source=terrain.material.map.image;
-    // The field texture spans 1280 m, north at its upper edge (flipY=false).
-    // Its meadow polygons, field rows and baked tree shadows map 1:1 here.
-    const crop=source.width*800/1280,margin=(source.width-crop)/2;
-    c.imageSmoothingQuality='high';
-    c.drawImage(source,margin,margin,crop,crop,0,0,size,size);
-    const raster=c.getImageData(0,0,size,size),pixels=raster.data;
-    const N=161,H=new Float32Array(N*N);
-    for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=height(5*i-400,5*j-400);
-    // A reduced, slightly cooler range than the scene keeps markers distinct.
-    // Sample the elevation gradient per 5 m cell for NW relief shading.
-    for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){
-      const k=j*N+i;
-      const light=Math.max(-17,Math.min(14,(H[k+N+1]-H[k])*5));
-      for(let dy=0;dy<5;dy++){
-        let p=((j*5+dy)*size+i*5)*4;
-        for(let dx=0;dx<5;dx++,p+=4){
-          const r=pixels[p],g=pixels[p+1];
-          const open=Math.min(1,Math.max(0,(g-115)/29));
-          const gold=Math.min(1,Math.max(0,(r-g+14)/23))*open;
-          const tone=light+(g-112-open*37-gold*20)*.50;
-          pixels[p]=79+open*81+gold*45+tone;
-          pixels[p+1]=119+open*54+gold*14+tone;
-          pixels[p+2]=99+open*17+gold*15+tone;
-        }
-      }
-    }
-    c.putImageData(raster,0,0);
-    c.translate(400,400);c.lineJoin='round';c.lineCap='round';
-    // Follow the same triangle diagonal as the terrain. Separate major contours
-    // at 10 m from intervening 5 m contours without introducing a square grid.
-    const major=new Path2D(),minor=new Path2D();
-    function contour(x,z,h0,h1,h2,step){
-      const low=Math.min(h0,h1,h2),high=Math.max(h0,h1,h2);
-      for(let y=5*Math.ceil(low/5);y<high;y+=5){
-        const path=y%10===0?major:minor;
-        const a=h0>y,b=h1>y,d=h2>y;
-        if(a!==b)path.moveTo(x+step*(y-h0)/(h1-h0),z);
-        else path.moveTo(x,z+step*(y-h0)/(h2-h0));
-        if(b!==d){
-          const f=(y-h1)/(h2-h1);
-          path.lineTo(x+step*(1-f),z+step*f);
-        }else path.lineTo(x,z+step*(y-h0)/(h2-h0));
-      }
-    }
-    for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){
-      const k=j*N+i,x=5*i-400,z=5*j-400;
-      contour(x,z,H[k],H[k+1],H[k+N],5);
-      contour(x+5,z+5,H[k+N+1],H[k+N],H[k+1],-5);
-    }
-    c.strokeStyle='rgba(28,66,56,.30)';c.lineWidth=1.6;c.stroke(minor);
-    c.strokeStyle='rgba(27,57,51,.34)';c.lineWidth=2.2;c.stroke(major);
-    const road=new Path2D(),lanes=new Path2D();
-    road.moveTo(roadX(-400),-400);
-    for(let z=-398;z<=400;z+=2)road.lineTo(roadX(z),z);
-    for(const [i,[fx,fz]] of gardens.entries()){
-      const side=Math.sign(fx),z=fz+(i%2===0?10:-12),x=roadX(z)+side*2.35;
-      const end=fx-side*7;
-      // Same smoothstep centreline as the gravel tracks from makeLand().
-      lanes.moveTo(roadX(z),z);lanes.lineTo(x,z);
-      lanes.bezierCurveTo(x+(end-x)/3,z,x+2*(end-x)/3,fz,end,fz);
-      c.fillStyle='#ccc49e';c.beginPath();c.ellipse(fx,fz,15,12,0,0,Math.PI*2);c.fill();
-    }
-    c.strokeStyle='#5e7059';c.lineWidth=12.4;c.stroke(road);
-    c.strokeStyle='#f0e2bf';c.lineWidth=5.1;c.stroke(lanes);
-    c.strokeStyle='#fff0ce';c.lineWidth=7.8;c.stroke(road);
-    c.beginPath();c.rect(-400,-400,800,800);c.rect(-380,-380,760,760);
-    c.fillStyle='rgba(8,29,39,.33)';c.fill('evenodd');
-    c.strokeStyle='rgba(253,254,232,.64)';c.lineWidth=2;
-    c.setLineDash([12,10]);c.strokeRect(-380,-380,760,760);
-    base=document.createElement('canvas');base.width=w;base.height=h;
-    const dest=base.getContext('2d',{alpha:false});
-    dest.imageSmoothingQuality='high';dest.drawImage(sheet,0,0,w,h);
-    drawMapBase.cache=base;
-  }
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(base,0,0);ctx.restore();
+// North is -Z. Cache a map beyond the viewport to keep panning continuous.
+let insetCache=null;
+function drawMapBase(ctx,w,h,centerX,centerZ,range){
+ const unit=range/160,span=range*2,size=320;
+ if(!insetCache||insetCache.range!==range||Math.abs(centerX-insetCache.x)>range*.45||Math.abs(centerZ-insetCache.z)>range*.45){
+   const x=Math.round(centerX/unit)*unit,z=Math.round(centerZ/unit)*unit;
+   const sheet=document.createElement('canvas');sheet.width=sheet.height=size;
+   const g=sheet.getContext('2d',{alpha:false});
+   for(let j=0;j<size;j+=2){
+     const north=z+(j-size/2)*unit;
+     for(let i=0;i<size;i+=2){
+       g.fillStyle=landCover(x+(i-size/2)*unit,north);g.fillRect(i,j,2,2);
+     }
+   }
+   g.setTransform(1/unit,0,0,1/unit,size*.5-x/unit,size*.5-z/unit);
+   const path=new Path2D();
+   for(let i=Math.floor((x-range-110)/640);i<=Math.ceil((x+range+110)/640);i++){
+     for(let j=0;j<=size;j+=2){const u=z+(j-size/2)*unit;
+       if(j===0)path.moveTo(roadX(u,i),u);else path.lineTo(roadX(u,i),u);
+     }
+   }
+   g.lineWidth=3.4*unit;g.strokeStyle='#625e49';g.stroke(path);
+   g.lineWidth=2*unit;g.strokeStyle='#f6e5bb';g.stroke(path);
+   insetCache={x,z,range,sheet};
+ }
+ const u=(centerX-insetCache.x)/unit+size/4,v=(centerZ-insetCache.z)/unit+size/4;
+ ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(insetCache.sheet,u,v,size/2,size/2,0,0,w,h);
+ ctx.setTransform(w/range,0,0,h/range,w/2-centerX*w/range,h/2-centerZ*h/range);
+}
+function drawMap(){
+ if($('mini').hidden||$('hud').classList.contains('off'))return;
+ const m=$('radar'),ctx=m.getContext('2d'),w=m.width,h=m.height,k=mapRange/800;
+ drawMapBase(ctx,w,h,view.x,view.z,mapRange);
+ ctx.save();ctx.translate(view.x,view.z);ctx.rotate(-view.yaw);
+ const reach=clamp(view.r*.48,44*k,260*k);
+ ctx.fillStyle='#ffffff2e';ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2*k;
+ ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,reach,-PI*.5-.68,-PI*.5+.68);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ for(const n of farms){ctx.fillStyle='#904634';ctx.fillRect(n.x-7*k,n.z-6*k,14*k,12*k)}
+ for(const e of s.edges){
+   const a=lookup.get(e.a),b=lookup.get(e.b);ctx.strokeStyle='#171d1c';ctx.lineWidth=10*k;ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(b.x,b.z);ctx.stroke();
+   ctx.strokeStyle=mapPower?(edgeLive(e)?'#9effbb':'#ff7167'):e.v===.23?'#99e3fe':e.v===45?'#ff8b67':'#ffce54';ctx.lineWidth=5*k;ctx.stroke()
+ }
+ for(const n of s.nodes){
+   ctx.fillStyle=n.kind==='source'?'#ff7b32':n.kind==='tx'?'#fff':'#203640';const r=(n.kind==='pole'?4:9)*k;
+   ctx.fillRect(n.x-r,n.z-r,r*2,r*2);
+   if(n.id===(lineStart?.id||selected)){ctx.strokeStyle='#ffffff';ctx.lineWidth=k*4;ctx.beginPath();ctx.arc(n.x,n.z,k*14,0,PI*2);ctx.stroke()}
+ }
+ ctx.translate(view.x,view.z);ctx.rotate(-view.yaw);ctx.scale(k,k);ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(-14,14);ctx.lineTo(0,8);ctx.lineTo(14,14);ctx.closePath();
+ ctx.fillStyle='#fff';ctx.strokeStyle='#182421';ctx.lineWidth=4;ctx.fill();ctx.stroke();
+}
+let mapRange=800;
+function changeScale(up){
+ mapRange=clamp(up?mapRange/2:mapRange*2,400,3200);
+ $('mapScale').textContent=metres(mapRange);
+ $('mapNear').disabled=mapRange===400;$('mapFar').disabled=mapRange===3200;
+}
+function mapGo(x,z){
+ const p=V(x,height(x,z)+3,z),r=clamp(view.r,65,215);
+ if(Math.hypot(view.x-x,view.z-z)>980){startView();Object.assign(view,{x,z,lift:3,r,pitch:.89});previewDirty=true}
+ else flyTo(p,r,.89,view.yaw);
 }

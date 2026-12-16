@@ -116,13 +116,6 @@ const makePole = (() => {
   const yellow=mat('suojus',0xf3bd36,.64);
   const concrete=mat('betoni',0xbab8ac,.98,0,steelMap);
   const red=mat('erotin',0xc64828,.53);
-  const warning=mat('varoitus',0xffffff,.64,0,paint(256,256,c=>{
-    c.fillStyle='#f0e9ce';c.fillRect(0,0,256,256);
-    c.lineJoin='round'; c.strokeStyle='#171d1f'; c.lineWidth=11;
-    c.fillStyle='#ffd22c';c.beginPath();c.moveTo(128,18);c.lineTo(239,197);c.lineTo(17,197);c.closePath();c.fill();c.stroke();
-    c.fillStyle='#171d1f';c.beginPath();c.moveTo(149,54);c.lineTo(102,136);c.lineTo(136,125);c.lineTo(107,183);c.lineTo(163,102);c.lineTo(127,114);c.closePath();c.fill();
-    c.font='bold 21px Arial'; c.textAlign='center'; c.fillText('HENGENVAARA',128,234);
-  }));
   const idPlate=mat('tunnus',0xffffff,.59,0,paint(256,128,c=>{
     c.fillStyle='#152a37';c.fillRect(0,0,256,128);
     c.strokeStyle='#ede9d7';c.lineWidth=4;c.strokeRect(6,6,244,116);
@@ -168,16 +161,20 @@ const makePole = (() => {
     const hv=[], isSource=n.kind==='source', tx=n.kind==='tx', lvOnly=n.kind==='pole' && +n.v===.23;
     const high=+n.v===45, isSwitch=n.kind==='switch', pair=isSource || (tx?n.tx==='pair':!isSwitch&&n.pole==='pair');
     const plain=!tx&&!isSource&&!isSwitch, isConcrete=plain&&n.pole==='concrete', aFrame=plain&&n.pole==='a';
-    const weathered=n.finish==='aged',finish=isConcrete?concrete:weathered?agedWood:wood;
+    const weathered=n.finish==='aged',finish=isConcrete?concrete:makeRealPole.woodSurface(n.finish);
     const glaze=n.ins==='glass'?glass:n.ins==='brown'?bronze:ceramic;
-    const tall=high?13.35:10.46;
-    const armY=lvOnly?7.53:tall, heads=high?5:3;
+    const mods=n.mods||{},kit=n.arm==='kit'&&plain&&!pair&&!aFrame&&!lvOnly;
+    const tall=(kit?(high?12.01:9.01):high?13.35:10.46)+(mods.rise||0);
+    const armY=lvOnly?7.53+(mods.rise||0):tall, heads=high?5:3;
     const centers=pair?[-.99,.99]:[0];
     const layout=n.arm||'wood', sided=layout==='side' && !lvOnly, delta=layout==='delta' && !lvOnly;
     const hooked=layout==='hook' && plain&&!pair&&!lvOnly;
     const doubled=layout==='double'&&!lvOnly;
-    const armZ=.167;
-    const top=armY+(lvOnly?.38:delta?1.64:(!pair&&!sided?.36:.18));
+    const single20=plain&&!aFrame&&!pair&&!lvOnly&&!high;
+    const suspension=layout==='suspension'&&plain&&pair&&high;
+    const vertical=layout==='vertical'&&single20;
+    const armZ=.186;
+    const top=armY+(kit?.99:vertical?1.52:suspension?1.08:lvOnly?.38:delta?1.64:(!pair&&!sided?.36:.18));
     const legX=y=>aFrame?.115+Math.max(0,top-y)*.122:0;
     const footRadius=isConcrete?.211:.163, tip=isConcrete?.121:.103;
     const shaftRadius=y=>tip+(footRadius-tip)*(1-y/top);
@@ -212,27 +209,29 @@ const makePole = (() => {
       bolt(x,y,r+.012,.69);
     }
     function pin(x,y,z,offset=.106,levels=heads,material=glaze,scale=1){
+      const phase=hv.length%3;
+      if(arguments.length<6){
+        const ins=mods.pins?.[phase]||n.ins;
+        material=ins==='brown'?bronze:ins==='glass'?glass:ceramic;
+        offset+=mods.offsets?.[phase]||0;
+        if(ins==='tp'){
+          // Anchor the unmodified porcelain to the GLB stud, then put the
+          // conductor in the waist of the ceramic profile, below the dome.
+          const seat=y+offset+(kit?0:.093);
+          if(!kit)cyl(iron,x,(y+seat)*.5,z,.010,seat-y,16);
+          fitting(root,'tp',fitting.tp,x,seat,z);
+          return V(x+(x<0?-.051:.051),seat+.03,z);
+        }
+      }
       const base=y+offset;
-      cyl(iron,x,y+offset*.5,z,.022*scale,offset+.048,10);
-      cyl(bright,x,y+.013,z,.043*scale,.026,10);
-      cyl(steel,x,base-.009,z,.033*scale,.036,10);
+      if(!kit||arguments.length>=6)cyl(iron,x,y+offset*.5,z,.012*scale,offset+.014,14);
       if(material===glass){
         const skirts=levels>3?3:2;
         mesh(glassShape(skirts),material,x,base,z).scale.setScalar(scale);
-        for(let i=0;i<skirts;i++)cyl(glassEdge,x,base+(.006+i*.086)*scale,z,(i===skirts-1?.116:.098)*scale,.007*scale,16);
         return V(x,base+(skirts*.086+.054)*scale,z);
       }
       mesh(pinShape(levels),material,x,base,z).scale.setScalar(scale);
       return V(x,base+(levels*.055+.062)*scale,z);
-    }
-    function contact(a){
-      const {x,y,z}=a;
-      // Short saddle and helical ties on either side of the nested conductor.
-      link(iron,V(x,y+.005,z-.095),V(x,y+.005,z+.095),.015);
-      for(const s of [-1,1]){
-        link(bright,V(x+s*.045,y-.046,z),V(x,y+.008,z+s*.14),.006);
-        link(steel,V(x,y,z+s*.073),V(x,y,z+s*.141),.012);
-      }
     }
     function localGround(x,z) {
       if(typeof height!=='function')return 0;
@@ -308,7 +307,7 @@ const makePole = (() => {
             link(iron,V(x,top+.29,.134),V(x,top+.29,.038),.022);
           }
           const a=pin(x,top+(aFrame?.283:.022),aFrame?.04:0,aFrame?.079:.135);
-          contact(a);hv.push(a);
+          hv.push(a);
           continue;
         }
         const h=top-(side>0?1.66:2.41)*lift, x0=side*legX(h);
@@ -321,12 +320,13 @@ const makePole = (() => {
         cable(m,.027,...path);
         link(iron,V(x0+side*.098,h,0),V(x0+side*.146,h,0),.043);
         const a=pin(bend,h-.19,0,.103);
-        contact(a);hv.push(a);
+        hv.push(a);
       }
     }
     // Narrow PAS head with a square tube balanced on top of the timber.
     function compactHead(){
       const y=top+.081;
+      root.userData.armWidth=1.128;root.userData.armPitch=.45;
       box(steel,0,y,0,1.128,.104,.104);
       box(bright,0,y+.045,0,1.134,.014,.112);
       for(const d of [-1,1]){
@@ -339,19 +339,20 @@ const makePole = (() => {
       }
       for(const x of [-.45,0,.45]){
         const a=pin(x,y+.051,0,.081);
-        contact(a);hv.push(a);
-        for(const side of [-1,1]){
-          box(tar,x,a.y,side*.091,.052,.044,.072);
-          box(bright,x,a.y+.018,side*.096,.055,.013,.024);
-        }
+        hv.push(a);
       }
     }
     function shaft(x) {
+      if(mods.wood&&!isConcrete){
+        fitting(root,mods.wood,fitting.timber(mods.wood),x).scale.y=top/10;
+        if(mods.cap!==false)fitting(root,'cap',tar,x,top-10);
+        return;
+      }
       const base=localGround(x,0)-.36, key='p'+(isConcrete?'c':'w');
       const geo=reusable(key,()=>new T.CylinderGeometry(tip,footRadius,1,18));
       const pole=mesh(geo,finish,x,(top+base)/2,0);
       pole.scale.y=top-base;pole.rotation.y=(n.id*.91+x*2)||0;
-      cyl(iron,x,top+.011,0,tip+.007,.026,16);
+      if(mods.cap!==false)cyl(iron,x,top+.011,0,tip+.007,.026,16);
       if(isConcrete){
         cyl(concrete,x,base+.63,0,.235,1.31,16);
         for(let i=0;i<5;i++)cyl(steel,x,base+.33+i*.16,0,.238,.012,16);
@@ -361,17 +362,14 @@ const makePole = (() => {
         mark.rotation.z=.039;
         bolt(x,1.647,mark.position.z+.007,.22);
       }
-      if(!lvOnly && (tx || isSource || pair || isSwitch)){
-        const atY=2.85;
-        box(warning,x,atY,shaftRadius(atY)+.008,.224,.224,.016);
-        strap(x,atY-.18,.032);
-      }
     }
     function crossarm() {
-      const pitch=tx&&pair&&!sided&&!delta&&!doubled?(high?1.52:1.015):(high?2.16:1.67)+(pair?.21:0);
+      const pitch=(mods.spacing||0)+(tx&&pair&&!sided&&!delta&&!doubled?(high?1.52:1.015):high?2.16:pair?1.88:layout==='steel'?1.1:1.67);
+      root.userData.armPitch=pitch;
       const xs=sided?[.46,.46+pitch,.46+pitch*2]:[-pitch,0,pitch];
       const left=sided?(pair?-1.24:-.25):xs[0]-.178, right=xs[2]+.178;
       const w=right-left, mid=(right+left)*.5;
+      root.userData.armWidth=w;
       const y=armY,z=doubled?.265:armZ;
       const timber=layout==='wood';
       const bar=(Y,L,W,Z=z)=>{
@@ -430,7 +428,7 @@ const makePole = (() => {
         }
       }
       xs.forEach((x,i)=>{
-        const perched=i===1&&!pair&&!sided;
+        const perched=i===1&&!pair&&!sided&&delta;
         const supportingY=perched?top+.024:(y+(pair&&delta&&i===1?1.398:0)+(timber?.089:.071));
         if(!perched){
           const side=timber?rust:steel;
@@ -442,13 +440,205 @@ const makePole = (() => {
           if(perched)box(steel,x,supportingY,0,.102,.069,z*2+.124);
           const a=pin(x,supportingY,z,perched?.099:.122);
           const b=pin(x,supportingY,-z,perched?.099:.122);
-          contact(a);contact(b);link(iron,a,b,.012);
+          link(iron,a,b,.012);
           hv.push(a.clone().lerp(b,.5));
         }else{
           const origin=pin(x,supportingY,perched?0:z,perched?.074:.122);
-          contact(origin);hv.push(origin);
+          hv.push(origin);
         }
       });
+    }
+    // Both the tension sets and the portal use the same cap-and-pin units.
+    // The local spindle runs from the steel clevis to the conductor clamp.
+    function stringSet(origin,axis,count,phase) {
+      const direction=axis.clone().normalize(),down=direction.y<-.9;
+      const rotation=new T.Quaternion().setFromUnitVectors(up,direction);
+      const point=t=>origin.clone().addScaledVector(direction,t);
+      const lateral=V(0,0,1).applyQuaternion(rotation);
+      if(mods.strings?.[phase]??mods.chain){
+        const body=new T.Group();root.add(body);body.position.copy(origin);
+        body.quaternion.setFromUnitVectors(V(0,-1,0),direction);
+        const units=mods.counts?.[phase]||mods.discs||(high?3:2);
+        fitting(body,'ring',bright);
+        for(let i=0;i<units;i++){
+          fitting(body,'disc',fitting.glass,0,-.105*i);
+          fitting(body,'metal',steel,0,-.105*i);
+        }
+        fitting(body,'bottom',bright,0,-.105*(units-2));
+        return point(.3131+.105*(units-2));
+      }
+      const pitch=high?.164:.151, end=.105+count*pitch;
+      const shed=reusable('disc-unit',()=>{
+        const path=[[.028,0],[.045,.009],[.055,.042],[.087,.058],
+          [.109,.063],[.114,.073],[.114,.082],[.105,.087],[.099,.075],
+          [.084,.07],[.082,.091],[.076,.091],[.074,.067],[.052,.057],
+          [.048,.105],[.031,.109],[.023,.059],[.023,0],[.028,0]];
+        return new T.LatheGeometry(path.map(([r,y])=>new T.Vector2(r,y)),16);
+      });
+      link(iron,point(-.018),point(.061),.035);
+      for(const s of [-1,1]){
+        const offset=lateral.clone().multiplyScalar(.039*s);
+        link(steel,point(.028).add(offset),point(.091).add(offset),.017);
+      }
+      link(bright,point(.044).addScaledVector(lateral,-.061),point(.044).addScaledVector(lateral,.061),.018);
+      link(iron,point(.079),point(end+.032),.019);
+      for(let i=0;i<count;i++){
+        const t=.105+i*pitch,p=point(t);
+        const part=mesh(shed,glaze,p.x,p.y,p.z);
+        part.quaternion.copy(rotation);
+        part.scale.setScalar(high?1.13:1);
+        link(steel,point(t-.027),point(t+.027),.052);
+        link(bright,point(t-.009),point(t+.005),.054);
+        link(iron,point(t+.116),point(t+.128),.029);
+      }
+      link(steel,point(end),point(end+.083),.035);
+      const grip=point(end+.121);
+      const tangent=down?V(0,0,1):direction;
+      const jaw=t=>grip.clone().addScaledVector(tangent,t);
+      link(iron,jaw(-.117),jaw(.132),.028);
+      link(steel,jaw(-.086),jaw(.078),.035);
+      for(const t of [-.046,.048]){
+        const p=jaw(t);
+        cyl(iron,p.x,p.y+.027,p.z,.019,.043,6);
+      }
+      if(down)link(steel,point(end+.067),grip,.022);
+      return grip;
+    }
+
+    // Short, separately braced cantilevers, one above the other.
+    function verticalHead(){
+      for(let i=0;i<3;i++){
+        const y=armY+(i-1)*1.31,x=.91+i*.073,r=shaftRadius(y);
+        strap(0,y+.031,.108);
+        strap(0,y-.559,.083);
+        box(iron,r+.014,y-.255,0,.038,.738,.146);
+        box(steel,x*.5+.09,y,0,x-.045,.086,.102);
+        box(bright,x*.5+.09,y+.051,0,x-.03,.016,.136);
+        box(iron,x+.067,y,0,.009,.063,.078);
+        for(const d of [-1,1]){
+          const z=d*.058;
+          link(steel,V(r+.02,y-.559,z),V(x-.105,y,z),.045,.013);
+          box(iron,r+.065,y-.557,z,.111,.098,.018);
+          bolt(r+.07,y-.552,d*.07,.76,bright,d);
+          bolt(x-.104,y,d*.072,.73,bright,d);
+          bolt(r+.109,y,d*.067,.76,bright,d);
+        }
+        cyl(iron,x,y-.066,0,.028,.072,6);
+        const v=pin(x,y+.059,0,.109);
+        hv.push(v);
+      }
+    }
+
+    // Twin steel channels. Each side can carry a separate span; the longer
+    // jumper loops remain visible even with just one incoming line.
+    function strainHead(){
+      const y=armY,z=.234;
+      root.userData.armWidth=3.376;
+      const rear=root.userData.backHV=[];
+      const centre=pin(0,top+.025,0,.104);
+      for(const s of [-1,1]){
+        box(steel,0,y,s*z,3.376,.138,.093);
+        for(const v of [-1,1])box(v>0?bright:iron,0,y+v*.071,s*z,3.39,.015,.15);
+        box(iron,0,y,s*.161,.224,.165,.124);
+        box(steel,0,y,s*.295,.165,.26,.027);
+        for(const v of [-1,1])bolt(0,y+.07*v,s*.31,.89,bright,s);
+        for(const d of [-1,1]){
+          link(steel,V(.026*d,y-1.11,s*.111),V(d*.945,y,s*.296),.057,.022);
+          bolt(d*.945,y,s*.313,.89,bright,s);
+        }
+      }
+      strap(0,y-1.11,.107);
+      for(const i of [-1,0,1]){
+        const x=i*1.478;
+        if(i)box(steel,x,y,0,.109,.081,z*2);
+        const ends=[];
+        for(const s of [-1,1]){
+          const h=y+(i?0:.144);
+          box(iron,x,h,s*.322,.109,.111,.105);
+          box(steel,x,h,s*.295,.226,.196,.022);
+          for(const d of [-1,1])bolt(x+d*.076,h,s*.309,.57,bright,s);
+          const a=stringSet(V(x,h,.364*s),V(0,-.071,s),3,i+1);
+          (s<0?rear:hv).push(a);ends.push(a);
+        }
+        const [left,right]=ends;
+        if(!i){
+          const shoulder=centre.y+.052;
+          cable(iron,.015,left,V(0,y+.294,-.88),V(0,shoulder,-.379),centre,
+            V(0,shoulder,.379),V(0,y+.294,.88),right);
+        }else{
+          cable(iron,.015,left,V(x+i*.151,y-.429,-.761),
+            V(x+i*.209,y-.684,0),V(x+i*.151,y-.429,.761),right);
+        }
+      }
+    }
+
+    // A perpendicular take-off under three through conductors. The lower
+    // terminations have their own attachment points for the branch wires.
+    function branchHead(){
+      crossarm();
+      const y=armY-1.69, zSlots=[-1.384,.368,1.533];
+      const branch=root.userData.branchHV=[];
+      box(steel,.192,y,0,.111,.142,3.504);
+      for(const d of [-1,1]){
+        box(d===1?bright:iron,.192,y+.074*d,0,.155,.014,3.525);
+        box(iron,.193,y,1.748*d,.084,.103,.015);
+        link(steel,V(.1,y-.95,.026*d),V(.204,y,.986*d),.026);
+        link(bright,V(.112,y,d*.985),V(.284,y,d*.985),.023);
+      }
+      strap(0,y-.95,.108);strap(0,y,.126);
+      box(iron,.141,y,0,.091,.145,.254);
+      for(let i=0;i<3;i++){
+        const z=zSlots[i], start=hv[i];
+        box(iron,.254,y,z,.063,.219,.182);
+        for(const s of [-1,1])link(steel,V(.158,y,z+.065*s),V(.302,y,z+.065*s),.018);
+        const end=stringSet(V(.285,y,z),V(1,-.068,0),3,i);
+        branch.push(end);
+        const tap=start.clone().add(V(0,0,.215*Math.sign(z)));
+        link(bright,start,tap,.014);
+        box(iron,tap.x,tap.y,tap.z,.055,.059,.126);
+        box(steel,tap.x,tap.y+.021,tap.z,.081,.023,.097);
+        const elbow=V(end.x+.111,end.y+.218,z);
+        if(i===0){
+          cable(iron,.014,tap,V(-1.672,armY-.038,-.419),
+            V(-1.05,y+.764,-1.041),V(.211,y+.598,-1.411),elbow,end);
+        }else if(i===1){
+          cable(iron,.014,tap,V(.459,start.y-.209,.45),V(.789,armY-.386,.484),
+            V(1.002,y+.613,.387),elbow,end);
+        }else{
+          cable(iron,.014,tap,V(1.704,armY+.043,.667),
+            V(1.404,y+.714,1.336),elbow,end);
+        }
+      }
+    }
+
+    function suspendedPortal(){
+      const y=armY+.855;
+      root.userData.armWidth=6.664;
+      // Built-up channel, paired gusset plates and full-width diagonal ties.
+      for(const d of [-1,1]){
+        const z=.172*d;
+        box(steel,0,y,z,6.664,.179,.104);
+        for(const s of [-1,1])box(s===1?bright:iron,0,y+.091*s,z,6.68,.022,.15);
+        for(const x of centers){
+          box(iron,x,y,z*1.35,.174,.329,.024);
+          box(steel,x,y-1.137,z,.104,2.214,.032);
+          link(steel,V(x,y-1.528,z),V(x*2.744,y,z),.078,.027);
+          link(iron,V(x,y-.07,z),V(-x,y-2.214,z),.061,.026);
+          for(const k of [.075,-.075,-1.528,-2.214])bolt(x,y+k,k>-.1?d*.251:d*.205,1,bright,d);
+          bolt(x*2.744,y,d*.249,.921,bright,d);
+        }
+      }
+      for(const x of centers){
+        strap(x,y-1.528,.121);
+        strap(x,y-2.214,.101);
+      }
+      for(const x of [-3.046,0,3.046]){
+        box(iron,x,y-.059,0,.105,.069,.397);
+        box(steel,x,y-.122,0,.186,.078,.469);
+        for(const s of [-1,1])bolt(x,y,.247*s,.791,bright,s);
+        const a=stringSet(V(x,y-.149,0),V(0,-1,0),4,hv.length);
+        hv.push(a);
+      }
     }
     function LV(x,y,wallZ=0,wall=false) {
       const z=wall?wallZ:shaftRadius(y);
@@ -621,7 +811,8 @@ const makePole = (() => {
       box(iron,0,y+.021,z+d/2+.01,.314,.466,.016);
       box(bright,0,y+.15,z+d/2+.025,.274,.149,.015);
       for(let j=0;j<4;j++)box(iron,0,y+.184-j*.021,z+d/2+.036,.211,.008,.006);
-      box(warning,0,y-.064,z+d/2+.025,.23,.23,.016);
+      box(bright,0,y-.082,z+d/2+.025,.261,.186,.015);
+      for(let j=0;j<5;j++)box(iron,0,y-.019-j*.029,z+d/2+.036,.219,.009,.006);
       // The fuse rack is supported on two projecting metal channels.
       const rackY=armY-(pair?1.762:1.9), rackZ=pair?.297:.54;
       const rackWidth=pair?2.45:2.99;
@@ -682,7 +873,6 @@ const makePole = (() => {
       box(fin,cx,1.396,.464,.579,.936,.022);
       box(green,cx,1.939,.288,.702,.046,.342);
       box(iron,cx+.214,1.35,.485,.044,.155,.037);
-      box(warning,cx,1.632,.489,.194,.194,.014);
       box(idPlate,cx,1.076,.488,.313,.152,.014);
       for(let k=0;k<4;k++)box(iron,cx,1.267-k*.026,.484,.293,.012,.011);
       link(iron,V(cx-.085,.96,.251),V(cx-.085,-.231,.251),.066);
@@ -736,7 +926,7 @@ const makePole = (() => {
       for(const x of [-.967,.967])box(steel,x,apex+.39,0,.135,.117,4.013);
       for(const x of [-1.635,0,1.635]){
         const a=pin(x,apex+.526,0,.116,heads);
-        contact(a);hv.push(a);
+        hv.push(a);
         const b=pin(x*.673,apex+.45,wall+.122,.079,4,bronze);
         cable(iron,.016,a,V(x,a.y-.112,.529),V(b.x,b.y-.192,wall-.423),b);
       }
@@ -757,7 +947,6 @@ const makePole = (() => {
       for(let i=0;i<8;i++)box(iron,0,.712+i*.062,wall+.167,.792,.032,.029);
       box(iron,.509,1.571,wall+.177,.088,.277,.048);
       box(bright,.432,1.6,wall+.22,.201,.039,.043);
-      box(warning,0,2.116,wall+.165,.389,.389,.021);
       box(idPlate,0,3.582,wall+.031,.652,.326,.047);
       box(concrete,0,.154,wall+.421,1.939,.531,.887);
       box(concrete,0,.018,wall+.992,2.152,.387,.374);
@@ -770,7 +959,22 @@ const makePole = (() => {
       if(aFrame)aHead();
       else for(const x of centers)shaft(x);
       if(!lvOnly){
-        if(hooked)hooks();
+        if(kit){
+          const surface=mods.dark?fitting.dark:fitting.steel,width=1+(mods.spacing||0)/.6;
+          fitting(root,'arm',surface,0,armY).scale.x=width;
+          for(let i=0;i<3;i++){
+            const [sx,sy,z]=armSockets[i],x=sx*width,y=armY+sy-.215;
+            const extra=mods.offsets?.[i]||0,foot=i===1?.045:.095;
+            const scale=1+extra/(.215+foot);
+            fitting(root,'pin'+i,surface,x,y+foot*(scale-1),z).scale.y=scale;
+            hv.push(pin(x,y,z,.215));
+          }
+        }
+        else if(hooked)hooks();
+        else if(vertical)verticalHead();
+        else if(suspension)suspendedPortal();
+        else if(layout==='strain'&&plain&&!pair&&!aFrame)strainHead();
+        else if(layout==='branch'&&single20)branchHead();
         else if(layout==='pas'&&!pair&&!aFrame&&!high)compactHead();
         else crossarm();
       }
@@ -788,9 +992,12 @@ const makePole = (() => {
         }
       }
     }
+    if(mods.dark)root.traverse(o=>{if(o.material===steel)o.material=fitting.dark});
+    root.userData.footToTop=n.tx==='tower'?undefined:top;
     root.userData.hv=hv;
     root.userData.lv=lv;
     return root;
   }
+  build.stayMaterials={wood,agedWood,steel,bright,iron,concrete,ceramic,bronze,glassEdge,yellow,tar,rust};
   return build;
 })();
