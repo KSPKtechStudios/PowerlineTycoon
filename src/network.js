@@ -42,8 +42,8 @@ function undo(redo=false){
  toast(redo?'Tehty uudelleen':'Viimeisin työ kumottu');
 }
 const prices={wood:780,a:1410,pair:1590,concrete:1280,single:9300,tower:28900};
-const poleName={wood:'Puupylväs',a:'A-pylväs',pair:'H-pylväs',concrete:'Betonipylväs'},txName={single:'Yksipylväsmuuntamo',pair:'Kaksipylväsmuuntamo',tower:'Tornimuuntamo'};
-const armName={cornerArm:'Kulmaorsi',kit:'Kolmio-orsi 1 200 mm',branch:'Haaroitusorsi',vertical:'Pystyorsi',strain:'Kiristysorsi',suspension:'Orsi ja riippueristimet',hook:'Koukkuasennus',double:'Kaksoisorsi',pas:'PAS-kannatusorsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Yksipuolinen orsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
+const poleName={wood:'Puupylväs',a:'A-pylväs',pair:'Portaalipylväs',concrete:'Betonipylväs'},txName={single:'Pylväsmuuntamo · 1 pylväs',pair:'Pylväsmuuntamo · 2 pylvästä',tower:'Tornimuuntamo'};
+const armName={cornerArm:'Kulmaorsi',kit:'Kolmio-orsi',branch:'Haaroitusorsi',vertical:'Pystyjärjestys',strain:'Kiristysorsi',suspension:'Riippueristinketjut',hook:'Koukut ja latvatappi',double:'Kaksoisorsi',pas:'PAS-kannatusorsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Sivuorsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
 const realName={straight:'Kannatuspylväs',corner:'Kulmapylväs',transformer:'Pylväsmuuntamo'};
 const title=n=>n.mods?.lampOnly?'Valaisinpylväs':n.real?realName[n.real]+(n.real==='transformer'?'':' '+n.variant):n.kind==='switch'?'Erotinpylväs':n.kind==='source'?'Syöttöpiste':n.kind==='tx'?txName[n.tx]:n.kind==='farm'?'Pihapiiri':poleName[n.pole];
 function costOf(n){
@@ -220,7 +220,7 @@ function wireMesh(a,b,v,pas=false,runs=1){
  const group=new T.Group();
  function add(path,radius,mat,faces=6){
    const curve=new T.CatmullRomCurve3(path);
-   const tube=new T.TubeGeometry(curve,path.length-1,radius,faces,false);
+   const tube=closedTube(curve,path.length-1,radius,faces);
    if(mat===cableMat){
      const u=tube.attributes.uv,length=curve.getLength(),distance=new Float32Array(u.count);
      for(let i=0;i<distance.length;i++)distance[i]=u.getX(i)*length;
@@ -312,8 +312,15 @@ function align(yaw,base=0){
  const d=wrapRad(yaw-base);
  return base+(d>PI/2?d-PI:d< -PI/2?d+PI:d);
 }
+// Rotate a copied layout into the new bearing. Existing map anchors are
+// intentionally world-relative when editing a pole already in the ground.
+function turnedStays(items,angle){
+ if(!items)return;
+ const c=Math.cos(angle),s=Math.sin(angle);
+ return items.map(a=>({...a,dx:a.dx*c+a.dz*s,dz:a.dz*c-a.dx*s}));
+}
 function makeNew(p,id,kind='pole',yaw=cfg.yaw){
- return {id,x:p.x,z:p.z,kind,mods:cfg.mods,stays:cfg.stays?.map(a=>({...a})),real:cfg.real||undefined,variant:cfg.real?cfg.variant:undefined,pole:cfg.pole,arm:cfg.arm,guy:cfg.guy,v:cfg.v,tx:kind==='tx'?cfg.tx:undefined,yaw,finish:cfg.finish,ins:cfg.ins,locked:mode!=='line'&&!!cfg.yaw};
+ return {id,x:p.x,z:p.z,kind,mods:cfg.mods,stays:turnedStays(cfg.stays,yaw-cfg.yaw),real:cfg.real||undefined,variant:cfg.real?cfg.variant:undefined,pole:cfg.pole,arm:cfg.arm,guy:cfg.guy,v:cfg.v,tx:kind==='tx'?cfg.tx:undefined,yaw,finish:cfg.finish,ins:cfg.ins,locked:mode!=='line'&&!!cfg.yaw};
 }
 function spanProblem(a,b,v){
  const len=dist(a,b);if(len<5)return 'Pylväät ovat liian lähellä toisiaan.';
@@ -486,11 +493,11 @@ function clearPreview(){
  }
  $('measure').hidden=true;
 }
-function ghostAt(n,bad=false){
- const key=[JSON.stringify(n.mods),n.stays?JSON.stringify(n.stays):'',n.real,n.variant,n.kind,n.arm,n.pole,n.guy,n.tx,n.v,n.ins,n.finish,n.open].join('.');
+function ghostAt(n,bad=false,runs=n.v===.23&&!n.mods?.lampOnly?(n.mods?.amka||1):0){
+ const key=[runs,JSON.stringify(n.mods),n.stays?JSON.stringify(n.stays):'',n.real,n.variant,n.kind,n.arm,n.pole,n.guy,n.tx,n.v,n.ins,n.finish,n.open].join('.');
  let proto=ghostCache.get(key);
  if(!proto){
-   proto=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?(n.mods?.amka||1):0).root;ghostCache.set(key,proto);
+   proto=makeVisual(n,runs).root;ghostCache.set(key,proto);
    if(ghostCache.size>14){
      const first=ghostCache.keys().next().value;
      freeGroup(ghostCache.get(first));ghostCache.delete(first);
@@ -498,9 +505,15 @@ function ghostAt(n,bad=false){
  }
  let g=ghostCopies[ghostCount++];
  if(!g){g=new T.Group();scene.add(g);ghostCopies.push(g)}
- if(g.userData.source!==proto){
-   g.clear();g.userData.source=proto;
-   for(const child of proto.children)if(child.userData.level!==1)g.add(new T.Mesh(child.geometry,ghostMat));
+ const detailed=dist(n,camera.position)<36;
+ if(g.userData.source!==proto||g.userData.detailed!==detailed){
+   g.clear();g.userData.source=proto;g.userData.detailed=detailed;
+   for(const child of proto.children){
+     if(child.userData.level===(detailed?-1:1))continue;
+     const part=new T.Mesh(child.geometry,ghostMat);
+     if(child.userData.level===1){part.matrixAutoUpdate=false;part.matrix.copy(child.matrix)}
+     g.add(part);
+   }
  }
  for(const p of g.children)p.material=bad?errorMat:ghostMat;
  g.visible=true;g.position.set(n.x,height(n.x,n.z),n.z);g.rotation.y=n.yaw||0;g.updateMatrixWorld(true);
@@ -534,7 +547,17 @@ function guide(a,b,v,bad,runs=1,pas=isPas(cfg)){
 function showPlan(a,b,mouse){
  const plan=design(a,b),bad=!!plan.error;
  if(plan.chain){
-   const models=plan.chain.map(n=>lookup.has(n.id)?visualOf(lookup.get(n.id)):ghostAt(n,bad));
+   const models=plan.chain.map((n,i)=>{
+     const original=lookup.get(n.id);
+     if(!original)return ghostAt(n,bad,cfg.v===.23?Math.max(plan.edges[i-1]?.runs||1,plan.edges[i]?.runs||1):0);
+     const vis=visualOf(original);
+     if(original===n||original.yaw===n.yaw)return vis;
+     // Preview a bend at its final sockets without changing the saved pole.
+     const matrix=new T.Matrix4().makeRotationY(n.yaw);
+     matrix.setPosition(vis.root.position);
+     const data=vis.root.userData;
+     return {...extraEyes(data,matrix),hv:data.hv.map(p=>p.clone().applyMatrix4(matrix)),lv:data.lv.clone().applyMatrix4(matrix)};
+   });
    profileDraft={plan,models};
    for(const cut of plan.splits){
      const obj=models[plan.chain.indexOf(cut.n)];
@@ -547,7 +570,7 @@ function showPlan(a,b,mouse){
  measure(mouse,label+(bad?(label?'\n':'')+plan.error:plan.splits.length?'\nLiitä johtoon  ·  '+volts(cfg.v):b.snap?'\n'+b.snap:b.id?'\n'+(b.model?.name||title(b))+'  '+(b.id>0?num(b.id):''):''),bad);
 }
 function ghostInsert(ins,bad){
- const v=ghostAt(ins.n,bad);
+ const v=ghostAt(ins.n,bad,ins.e.v===.23?ins.e.runs||1:0);
  for(const id of [ins.e.a,ins.e.b])guide(v,visualOf(lookup.get(id)),ins.e.v,bad,ins.e.runs,!!ins.e.pas);
 }
 function movePlan(p,preview){
@@ -555,8 +578,10 @@ function movePlan(p,preview){
  const n={...moving,x:p.x,z:p.z};
  const links=adj(n.id),neighbors=links.filter(e=>e.v===n.v).map(e=>otherEnd(e,n.id));
  if(!n.locked&&n.kind==='pole'&&neighbors.length&&neighbors.length<=2){
-   const dir=towards(n,neighbors[0]);
-   n.yaw=align(dir+(neighbors.length===2?wrapRad(towards(neighbors[1],n)-dir)*.5:0),n.yaw);
+   const dir=towards(neighbors[0],n);
+   // Bisect the incoming and outgoing *travel* bearings. Using two
+   // outgoing bearings turned a straight pole through 90° on a move.
+   n.yaw=align(dir+(neighbors.length===2?wrapRad(towards(n,neighbors[1])-dir)*.5:0),n.yaw);
  }
  let reason=legalPoint(n),extra=0;
  const edges=links.map(e=>{
@@ -569,7 +594,7 @@ function movePlan(p,preview){
  if(!affordable(cost))reason=reason||'Kassa ei riitä siirtoon.';
  if(preview){
    parts.get(n.id).root.visible=false;hiddenDrag=n.id;
-   const obj=ghostAt(n,!!reason);
+   const obj=ghostAt(n,!!reason,rackSize(n));
    for(const e of edges){spans.get(edgeKey(e)).visible=false;guide(obj,visualOf(otherEnd(e,n.id)),e.v,!!reason,e.runs,!!e.pas)}
  }
  return {n,edges,reason,cost};

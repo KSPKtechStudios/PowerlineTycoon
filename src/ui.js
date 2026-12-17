@@ -52,12 +52,12 @@ let mapPower=false,editorReturn=null,lockedRotation=false,editingBackup=null;
 $('silence').onclick=mixer.toggle;mixer.sync();
 const toolNames={survey:'Mittaus',stay:'Tuenta',look:'Kamera',pole:'Pylväs',line:'Linjaveto',tx:'Muuntamo',move:'Siirrä rakennetta',switch:'Erotinpylväs',erase:'Purku'};
 const cursor=()=>editing?'grab':mode==='look'?'grab':mode==='erase'?'pointer':mode==='move'?'move':'crosshair';
-const insNames={sdi:'SDI-38',tp:'Turun Posliini',white:'Posliini',glass:'Lasi',brown:'Ruskea posliini'};
+const insNames={sdi:'SDI38',tp:'Turun Posliini',white:'Posliini',glass:'Lasi',brown:'Ruskea posliini'};
 function materialName(n){
  const names=[0,1,2].map(i=>phaseName(n,i));
  return new Set(names).size===1?names[0]:'Vaihekohtaiset eristimet';
 }
-const wireTitle=n=>n.v===.23?'AMKA · 400 / 230 V':isPas(n)?'20 kV · PAS, musta':volts(n.v)+' · Avojohto, Al';
+const wireTitle=n=>n.v===.23?'AMKA · 400 / 230 V':isPas(n)?'20 kV · PAS':volts(n.v)+' · Paljas Al';
 function lineHint(){
  if(lineStart)return 'Napsauta maata, pylvästä tai johtoa  ·  Esc päättää vedon';
  return 'Vedä pylväästä tai johdosta  ·  Shift lukitsee suunnan';
@@ -186,7 +186,7 @@ function inspect(n){
  $('heading').textContent=title(n);showSummary(n);
  const live=energy.get(n.id),on=live.size>0,source=n.kind==='source',sw=n.kind==='switch';
  $('props').innerHTML='<div class="live '+(on&&!n.open?'':'dead')+'">'+(n.open?'Erotin auki':on?[...live].map(volts).join(' · '):'Jännitteetön')+'</div><strong>'+
- (n.tx==='tower'?'Tornimuuntamo':n.mods?.lampOnly&&!rackSize(n)?'SON-T 100 W':n.v===.23?'AMKA':armName[n.arm])+'</strong>'+(n.tx==='tower'?'Aumakatto':n.v===.23?guyName[n.guy]:materialName(n))+'<br>'+((topPoint(n).y-height(n.x,n.z)).toFixed(1).replace('.',','))+' m · '+adj(n.id).length+' johtoväliä'+(rackSize(n)?'<br>'+rackSize(n)+' × AMKA':'');
+ (n.tx==='tower'?'Tornimuuntamo':n.mods?.lampOnly&&!rackSize(n)?'SON-T 100 W':n.v===.23?'AMKA':armName[n.arm])+'</strong>'+(n.tx==='tower'?'Aumakatto':n.v===.23?guyName[n.guy]:materialName(n))+'<br>'+((topPoint(n).y-height(n.x,n.z)).toFixed(1).replace('.',','))+' m · '+adj(n.id).length+(adj(n.id).length===1?' jänne':' jännettä')+(rackSize(n)?'<br>'+rackSize(n)+' × AMKA':'');
  $('copy').hidden=source;
  $('toggleSwitch').hidden=!sw;$('toggleSwitch').textContent=n.open?'Sulje erotin':'Avaa erotin';
  $('toggleSwitch').onclick=()=>toggleSwitch(n);
@@ -212,29 +212,31 @@ function restoreEdit(){
 }
 function rotateOption(direction=1){
  if(!['pole','switch','tx'].includes(mode))return;
- cfg.yaw=wrapRad(cfg.yaw+PI/12*direction);lockedRotation=true;form();
+ const delta=PI/12*direction;
+ if(!editing&&cfg.stays)cfg.stays=turnedStays(cfg.stays,delta);
+ cfg.yaw=wrapRad(cfg.yaw+delta);lockedRotation=true;form();
 }
 const presets=[
- ['Kulmaorsi','Kulmarullat · lasiketjut','line',{arm:'cornerArm',mods:{wood:'pine',chain:true}}],
+ ['Kulmaorsi','Vetopyöräkannattimet','line',{arm:'cornerArm',mods:{wood:'pine',chain:true}}],
  ['Valaisinpylväs','100 W · suurpainenatrium','pole',{v:.23,mods:{lamp:true,lampOnly:true}}],
  ['Tievarsi','20 kV · katuvalo','line',{arm:'kit',ins:'tp',mods:{wood:'cu',lamp:true}}],
  ['Kaksi AMKA-johtoa','0,4 kV · katuvalo','line',{v:.23,mods:{lamp:true,amka:2}}],
  ['Kolmio-orsi 1 200','Kelo · Turun Posliini','line',{arm:'kit',ins:'tp',mods:{wood:'kelo',cap:false}}],
  ['Kuparikyllästetty','Kolmio · uusi mänty','line',{arm:'kit',ins:'tp',mods:{wood:'cu'}}],
  ['Kyllästetty mänty','Kolmio · lasi','line',{arm:'kit',ins:'glass',mods:{wood:'pine'}}],
- ['Lasiketju 20','2 × Ø175 · kiristys','line',{arm:'strain',mods:{wood:'pine',chain:true}}],
- ['Lasiketju 45','3 × Ø175 · kiristys','line',{v:45,arm:'strain',mods:{wood:'cu',chain:true}}],
- ['Kannatuspylväs','20 kV · SDI-38','line',{real:'straight',arm:'steel',ins:'sdi'}],
+ ['Vetoeristinketju','20 kV · 2 lasilautasta','line',{arm:'strain',mods:{wood:'pine',chain:true}}],
+ ['Vetoeristinketju','45 kV · 3 lasilautasta','line',{v:45,arm:'strain',mods:{wood:'cu',chain:true}}],
+ ['Kannatuspylväs','20 kV · SDI38','line',{real:'straight',arm:'steel',ins:'sdi'}],
  ['Kulmapylväs','20 kV · harukset','line',{real:'corner',arm:'steel',guy:'double'}],
- ['Jakelumuuntamo','20 kV · yksi pylväs','tx',{real:'transformer',arm:'steel',tx:'single'}],
+ ['Pylväsmuuntamo','20 kV · yksi pylväs','tx',{real:'transformer',arm:'steel',tx:'single'}],
  ['Haaroitusorsi','Poikittainen haara','line',{arm:'branch',ins:'brown'}],
- ['Kiristysorsi','Kiristyseristimet','line',{arm:'strain',guy:'double',ins:'glass'}],
- ['Pystyorsi','Vaiheet allekkain','line',{arm:'vertical',finish:'aged'}],
- ['Riippueristimet','45 kV · H-pylväs','line',{v:45,pole:'pair',arm:'suspension',ins:'glass',guy:'double'}],
+ ['Kiristysorsi','Vetoeristimet · jompit','line',{arm:'strain',guy:'double',ins:'glass'}],
+ ['Pystyjärjestys','Kolme sivuortta','line',{arm:'vertical',finish:'aged'}],
+ ['Riippueristinketjut','45 kV · portaali','line',{v:45,pole:'pair',arm:'suspension',ins:'glass',guy:'double'}],
  ['Puuorsi','Puinen taso-orsi','line',{}],
- ['Koukkuasennus','Lasi · harmaa puu','line',{arm:'hook',finish:'aged',ins:'glass'}],
+ ['Koukkulinja','Latvatappi · lasi','line',{arm:'hook',finish:'aged',ins:'glass'}],
  ['A-pylväs','Koukut · posliini','line',{arm:'hook',pole:'a',finish:'aged'}],
- ['Taso-orsi','Teräs · SDI-38','line',{arm:'steel',finish:'aged',ins:'sdi'}],
+ ['Taso-orsi','Teräs · SDI38','line',{arm:'steel',finish:'aged',ins:'sdi'}],
  ['PAS-johto','Päällystetty avojohto','line',{arm:'pas'}],
  ['Kaksoisorsi','Kaksi ortta','line',{arm:'double',guy:'double',ins:'brown'}],
  ['Erotinpylväs','Linjaerotin','switch',{arm:'steel',guy:'single',ins:'brown',finish:'aged'}],
@@ -242,7 +244,7 @@ const presets=[
  ['Pylväsmuuntamo','Paisuntasäiliö','tx',{tx:'single',arm:'steel',ins:'brown',guy:'single'}],
  ['Tornimuuntamo','Tiili · peltikatto','tx',{tx:'tower'}],
  ['AMKA','Riippukierrejohto · 0,4 kV','line',{v:.23}],
- ['Portaali','45 kV · runko','line',{v:45,pole:'pair',arm:'steel',guy:'double'}]
+ ['Portaalipylväs','45 kV · taso-orsi','line',{v:45,pole:'pair',arm:'steel',guy:'double'}]
 ];
 $('catalog').onclick=()=>catalog();
 $('presetPick').onclick=()=>catalog();
@@ -258,7 +260,9 @@ $('fold').onclick=()=>{folded=!folded;hints()};
 $('rotate').onclick=()=>rotateOption();$('rotBack').onclick=()=>rotateOption(-1);
 $('rotation').onclick=()=>{
  const e=editing?adj(editNode.id)[0]:null;
- cfg.yaw=e?align(towards(editNode,otherEnd(e,editNode.id))):0;lockedRotation=false;form();
+ const next=e?align(towards(editNode,otherEnd(e,editNode.id))):0;
+ if(!editing&&cfg.stays)cfg.stays=turnedStays(cfg.stays,next-cfg.yaw);
+ cfg.yaw=next;lockedRotation=false;form();
 };
 $('close').onclick=cancelEdit;
 $('finishLine').onclick=()=>moving?cancelEdit():clearLine();
@@ -284,8 +288,8 @@ function dialog(name,contents){
 
 function ledger(){
  const stats=electrify(),jobs=contracts(stats);
- const groups=[['Avojohto · 20 kV',e=>e.v===20&&!e.pas],['PAS · 20 kV',e=>e.v===20&&e.pas],
-   ['Avojohto · 45 kV',e=>e.v===45],['AMKA · 0,4 kV',e=>e.v===.23]];
+ const groups=[['Paljas avojohto · 20 kV',e=>e.v===20&&!e.pas],['PAS · 20 kV',e=>e.v===20&&e.pas],
+   ['Paljas avojohto · 45 kV',e=>e.v===45],['AMKA · 0,4 kV',e=>e.v===.23]];
  const ratio=(n,d)=>d?Math.round(100*n/d):0;
  const lengths=groups.map(([name,filter])=>{
    const links=s.edges.filter(filter),length=links.reduce((a,e)=>a+e.length,0);

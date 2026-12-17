@@ -1,4 +1,29 @@
 // All model dimensions are in scene metres. Electrical anchors are local to the root.
+// End faces need flat normals of their own. Keep the longitudinal UV at
+// 0/1 so construction and aluminium strand shading reach both terminals.
+function closedTube(curve,segments,radius,sides){
+ const g=new T.TubeGeometry(curve,segments,radius,sides,false);
+ const last=segments*(sides+1),count=g.attributes.position.count;
+ for(const [name,attr] of Object.entries(g.attributes)){
+   const size=attr.itemSize,buf=new Float32Array((count+2*sides)*size);
+   buf.set(attr.array);
+   for(const end of [0,1]){
+     const from=end*last,to=count+end*sides;
+     if(name==='normal'){
+       const normal=g.tangents[end*segments].clone().multiplyScalar(end?1:-1);
+       for(let j=0;j<sides;j++)normal.toArray(buf,(to+j)*size);
+     }else buf.set(attr.array.subarray(from*size,(from+sides)*size),to*size);
+   }
+   g.setAttribute(name,new T.BufferAttribute(buf,size));
+ }
+ const prev=g.index.array,out=new (count+2*sides>65535?Uint32Array:Uint16Array)(prev.length+6*(sides-2));
+ out.set(prev);let k=prev.length;
+ for(let j=1;j<sides-1;j++){
+   out[k++]=count;out[k++]=count+j;out[k++]=count+j+1;
+   out[k++]=count+sides;out[k++]=count+sides+j+1;out[k++]=count+sides+j;
+ }
+ g.setIndex(new T.BufferAttribute(out,1));return g;
+}
 const makePole = (() => {
   const T = THREE, V = (x,y,z) => new T.Vector3(x,y,z), up = V(0,1,0);
   const shapes = new Map(), surfaces = {};
@@ -196,7 +221,7 @@ const makePole = (() => {
     }
     function cable(m,r,...path){
       const curve=new T.CatmullRomCurve3(path);
-      return mesh(new T.TubeGeometry(curve,(path.length-1)*5,r,6,false),m);
+      return mesh(closedTube(curve,(path.length-1)*5,r,6),m);
     }
     function bolt(x,y,z,s=1,m=bright,dir=1){
       cyl(iron,x,y,z,.041*s,.007*s,12).rotation.x=Math.PI/2;
@@ -211,25 +236,31 @@ const makePole = (() => {
     }
     function pin(x,y,z,offset=.106,levels=heads,material=glaze,scale=1){
       const phase=hv.length%3;
+      // The centre pin sits on the end grain. Keep it seated with or
+      // without a pole cap, including the crown of the hook arrangement.
+      const stud=(length,r,sides)=>{
+        const pad=(!aFrame&&Math.abs(x)<.001&&Math.abs(z)<.001&&Math.abs(y-top)<.04)?Math.max(.007,y-top+.008):.007;
+        cyl(iron,x,y+(length+.007-pad)/2,z,r,length+.007+pad,sides);
+      };
       if(arguments.length<6){
         const ins=mods.pins?.[phase]||n.ins;
         material=ins==='brown'?bronze:ins==='glass'?glass:ceramic;
         offset+=mods.offsets?.[phase]||0;
         if(ins==='sdi'){
-          if(!kit)cyl(iron,x,y+offset*.5,z,.012,offset+.014,14);
+          if(!kit)stud(offset,.012,14);
           return makeRealPole.mountSDI(root,V(x,y+offset,z));
         }
         if(ins==='tp'){
           // Anchor the unmodified porcelain to the GLB stud, then put the
           // conductor in the waist of the ceramic profile, below the dome.
           const seat=y+offset+(kit?0:.093);
-          if(!kit)cyl(iron,x,(y+seat)*.5,z,.010,seat-y,16);
+          if(!kit)stud(seat-y,.010,16);
           fitting(root,'tp',fitting.tp,x,seat,z);
           return V(x+(x<0?-.051:.051),seat+.03,z);
         }
       }
       const base=y+offset;
-      if(!kit||arguments.length>=6)cyl(iron,x,y+offset*.5,z,.012*scale,offset+.014,14);
+      if(!kit||arguments.length>=6)stud(offset,.012*scale,14);
       if(material===glass){
         const skirts=levels>3?3:2;
         mesh(glassShape(skirts),material,x,base,z).scale.setScalar(scale);
@@ -543,7 +574,8 @@ const makePole = (() => {
       const y=armY,z=.234;
       root.userData.armWidth=3.376;
       const rear=root.userData.backHV=[];
-      const centre=pin(0,top+.025,0,.104);
+      // The centre jumper is supported separately, independent of L1 settings.
+      const centre=pin(0,top+.025,0,.104,heads,glaze);
       for(const s of [-1,1]){
         box(steel,0,y,s*z,3.376,.138,.093);
         for(const v of [-1,1])box(v>0?bright:iron,0,y+v*.071,s*z,3.39,.015,.15);
@@ -976,8 +1008,8 @@ const makePole = (() => {
       else for(const x of centers)shaft(x);
       if(!lvOnly){
         if(layout==='cornerArm'&&plain&&!pair&&!aFrame){
-          fitting(root,'elbow',mods.dark?fitting.dark:fitting.steel,0,top);
-          root.userData.armWidth=2.35;
+          const elbow=fitting(root,'elbow',mods.dark?fitting.dark:fitting.steel,0,top);
+          root.userData.armWidth=elbow.geometry.boundingBox.getSize(V()).x;
           const dir=V(mods.pull==='right'?1:-1,-.38,0).normalize();
           for(const [i,x] of [-1.2305,-.0905,1.2305].entries()){
             const p=stringSet(V(x,top-.4305,.143),dir,high?3:2,i);
@@ -991,12 +1023,16 @@ const makePole = (() => {
         }
         else if(kit){
           const surface=mods.dark?fitting.dark:fitting.steel,width=1+(mods.spacing||0)/.6;
-          fitting(root,'arm',surface,0,armY).scale.x=width;
+          const rail=fitting(root,'arm',surface,0,armY);
+          rail.scale.x=width;
+          root.userData.armWidth=rail.geometry.boundingBox.getSize(V()).x*width;
+          root.userData.pinSeats=[];
           for(let i=0;i<3;i++){
             const [sx,sy,z]=armSockets[i],x=sx*width,y=armY+sy-.215;
             const extra=mods.offsets?.[i]||0,foot=i===1?.045:.095;
             const scale=1+extra/(.215+foot);
             fitting(root,'pin'+i,surface,x,y+foot*(scale-1),z).scale.y=scale;
+            root.userData.pinSeats.push(V(x,y+.215+extra,z));
             hv.push(pin(x,y,z,.215));
           }
         }

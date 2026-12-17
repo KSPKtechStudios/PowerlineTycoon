@@ -847,7 +847,17 @@ button:focus-visible,select:focus-visible,input:focus-visible,#modal :focus-visi
 #order .row{min-width:0}#order strong{overflow-wrap:anywhere}
 #order #modelInfo .specTable{margin:4px 0}
 #order .row:last-child{position:sticky;bottom:-1px;background:var(--bar);padding:4px 0;z-index:1}
-#order details[open] #modelData{max-height:23vh;overflow-y:auto;padding-right:6px}
+#order:has(#modelSpecs[open]) #modelInfo{display:none}
+#order:has(#modelSpecs[open]){max-height:53%;padding-bottom:6px}
+#order details[open] #modelData{max-height:clamp(74px,calc(46vh - 163px),280px);overflow-y:auto;overscroll-behavior:contain;padding-right:6px}
+#order:has(#varRow:not([hidden])) details[open] #modelData{max-height:clamp(66px,calc(46vh - 207px),240px)}
+#order #modelData>p:first-child{margin:1px 0 9px;color:#d7e2ea;font-size:13px}
+#order #modelSpecs[open]{margin-bottom:3px}
+#order #modelData .specTable>div{gap:12px}
+#order #modelData .specTable dt,#studioSpecs .specTable dt{white-space:normal;overflow-wrap:anywhere}
+#studioBody .choices button{min-width:0;white-space:normal;overflow-wrap:anywhere;height:auto}
+#studioSpecs p{line-height:1.55;font-size:13px;color:#c5d3dd}
+#modelData,#studioSpecs{font-variant-numeric:tabular-nums}
 @media(max-width:980px){
  #bench{grid-template-columns:clamp(210px,32vw,315px) minmax(0,1fr)}
  #rackFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -1052,7 +1062,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <section id="bracing" hidden></section>
   <div id="buildInfo">
    <div class="switch" id="volt"><button data-v="20">20 kV</button><button data-v="45">45 kV</button><button data-v="0.23">0,4 kV</button></div>
-   <div id="cableChoice" hidden role="group" aria-label="Johdin"><button id="wireAl">Avojohto</button><button id="wirePas">PAS</button></div>
+   <div id="cableChoice" hidden role="group" aria-label="Johdin"><button id="wireAl" title="Paljas avojohto · alumiini">Paljas Al</button><button id="wirePas" title="Päällystetty avojohto">PAS</button></div>
    <button id="presetPick" class="plain full" data-icon="catalog">Valitse näyttelystä</button>
    <p class="placeNote">Muokkaa rakennetta sijoituksen jälkeen pylväspajassa.</p>
    <div id="spanbox">
@@ -2158,10 +2168,9 @@ const makeRealPole=(()=>{
     for(let i=0;i<dst.length;i++)dst[i]=raw.charCodeAt(2*i)|(raw.charCodeAt(2*i+1)<<8);
     return dst;
   }
-  // Some legacy FBX pieces were open cylinders. Follow each separate
-  // horizontal boundary ring (the three insulators share a mesh). Only fill
-  // existing open ends, with flat normals and no lip above the source rim.
-  function sealRims(geo){
+  // Follow each boundary ring separately. No overhang or new outline.
+  // Limit wood and ceramics to level rims, and metal to small end faces.
+  function sealRims(geo,smallEnds=false){
     const attrs=geo.attributes,idx=Array.from(geo.index.array),pos=Array.from(attrs.position.array);
     const normal=Array.from(attrs.normal.array),uv=attrs.uv&&Array.from(attrs.uv.array);
     const canonical=new Map(),edges=new Map(),ids=[];
@@ -2170,31 +2179,67 @@ const makeRealPole=(()=>{
       if(!canonical.has(k))canonical.set(k,i/3);
       ids.push(canonical.get(k));
     }
+    // Several tube ends can share vertices after 16-bit packing.
+    // Count directed edges rather than losing all but one outgoing edge.
     function edge(a,b){
       if(a===b)return;
-      if(!edges.delete(b+','+a))edges.set(a+','+b,[a,b]);
+      const inverse=edges.get(b+','+a);
+      if(inverse){
+        if(!--inverse.count)edges.delete(b+','+a);
+      }else{
+        const key=a+','+b,entry=edges.get(key)||{a,b,count:0};
+        entry.count++;edges.set(key,entry);
+      }
     }
     for(let i=0;i<idx.length;i+=3){
       const a=ids[idx[i]],b=ids[idx[i+1]],c=ids[idx[i+2]];
       edge(a,b);edge(b,c);edge(c,a);
     }
-    const next=new Map(edges.values());
+    const next=new Map();
+    for(const {a,b,count} of edges.values()){
+      if(!next.has(a))next.set(a,[]);
+      for(let j=0;j<count;j++)next.get(a).push(b);
+    }
     while(next.size){
       const first=next.keys().next().value,ring=[];
       let a=first;
-      do{ring.push(a);const b=next.get(a);next.delete(a);a=b}while(next.has(a));
+      do{
+        ring.push(a);
+        const outs=next.get(a);
+        let index=0;
+        if(outs.length>1&&ring.length>1){
+          // Continue around the rim, not across the mouth of a crossing tube.
+          const prev=V().fromArray(pos,3*ring[ring.length-2]);
+          const pivot=V().fromArray(pos,3*a);
+          const unit=prev.sub(pivot).normalize();
+          let best=Infinity;
+          for(let j=0;j<outs.length;j++){
+            const to=V().fromArray(pos,3*outs[j]).sub(pivot).normalize();
+            const score=outs[j]===first?-1:Math.abs(to.dot(unit));
+            if(score<best){best=score;index=j}
+          }
+        }
+        const b=outs.splice(index,1)[0];if(!outs.length)next.delete(a);
+        a=b;
+      }while(a!==first&&next.has(a));
       const y=pos[first*3+1];
-      if(a!==first||ring.length<3||ring.some(k=>pos[k*3+1]!==y))continue;
-      let area=0,ox=0,oz=0;
-      for(let j=0;j<ring.length;j++){
-        const i=ring[j]*3,b=ring[(j+1)%ring.length]*3;
-        ox+=pos[i];oz+=pos[i+2];area+=pos[i]*pos[b+2]-pos[b]*pos[i+2];
-      }
-      ox/=ring.length;oz/=ring.length;
-      const base=pos.length/3,ny=area>0?1:-1;
+      if(a!==first||ring.length<3)continue;
+      if(!smallEnds&&ring.some(k=>pos[k*3+1]!==y))continue;
+      // FBX cables may end on oblique planes. Only cap small, planar,
+      // convex end rings, never gaps between separate components.
+      const points=ring.map(k=>V().fromArray(pos,3*k));
+      const centre=points.reduce((c,p)=>c.add(p),V()).multiplyScalar(1/ring.length);
+      const n=V(),radius=Math.max(...points.map(p=>p.distanceTo(centre)));
+      const rel=points.map(p=>p.clone().sub(centre));
+      for(let i=0;i<rel.length;i++)n.add(V().crossVectors(rel[(i+1)%rel.length],rel[i]));
+      if(n.lengthSq()<1e-16)continue;
+      n.normalize();
+      if(smallEnds&&(radius>.055||rel.some((v,i)=>Math.abs(n.dot(v))>.00125||
+         V().crossVectors(rel[(i+1)%rel.length],v).dot(n)<-1e-9)))continue;
+      const base=pos.length/3;
       for(const i of ring){
-        pos.push(pos[3*i],y,pos[3*i+2]);normal.push(0,ny,0);
-        if(uv)uv.push(.5+(pos[3*i]-ox)*2,.5+(pos[3*i+2]-oz)*2);
+        pos.push(pos[3*i],pos[3*i+1],pos[3*i+2]);normal.push(n.x,n.y,n.z);
+        if(uv)uv.push(.5+(pos[3*i]-centre.x)*2,.5+(pos[3*i+2]-centre.z)*2);
       }
       for(let j=1;j<ring.length-1;j++)idx.push(base,base+j+1,base+j);
     }
@@ -2238,13 +2283,14 @@ const makeRealPole=(()=>{
   // objects on stock poles keep their original, complete index buffers.
   const displayMeshes=new WeakMap(),singles=new Map();
   function forDisplay(geo){
-    if(geo.name!=='Eristin_Valk')return geo;
+    const smallEnds=['Vaijeri','Sinkitty','Kupari'].includes(geo.name)||geo.userData.fitting==='ring';
+    if(geo.name!=='Eristin_Valk'&&!smallEnds)return geo;
     if(!displayMeshes.has(geo)){
       const opaque=geo.clone();
       // Only the two flat end loops of the FBX bell are open. Draw the
       // existing rims as faces in the render buffer, never edit the asset.
-      sealRims(opaque);
-      displayMeshes.set(geo,opaque);
+      sealRims(opaque,smallEnds);
+      displayMeshes.set(geo,opaque.index.count===geo.index.count?geo:opaque);
     }
     return displayMeshes.get(geo);
   }
@@ -2507,6 +2553,31 @@ const fitting=(()=>{
 })();
 
 // All model dimensions are in scene metres. Electrical anchors are local to the root.
+// End faces need flat normals of their own. Keep the longitudinal UV at
+// 0/1 so construction and aluminium strand shading reach both terminals.
+function closedTube(curve,segments,radius,sides){
+ const g=new T.TubeGeometry(curve,segments,radius,sides,false);
+ const last=segments*(sides+1),count=g.attributes.position.count;
+ for(const [name,attr] of Object.entries(g.attributes)){
+   const size=attr.itemSize,buf=new Float32Array((count+2*sides)*size);
+   buf.set(attr.array);
+   for(const end of [0,1]){
+     const from=end*last,to=count+end*sides;
+     if(name==='normal'){
+       const normal=g.tangents[end*segments].clone().multiplyScalar(end?1:-1);
+       for(let j=0;j<sides;j++)normal.toArray(buf,(to+j)*size);
+     }else buf.set(attr.array.subarray(from*size,(from+sides)*size),to*size);
+   }
+   g.setAttribute(name,new T.BufferAttribute(buf,size));
+ }
+ const prev=g.index.array,out=new (count+2*sides>65535?Uint32Array:Uint16Array)(prev.length+6*(sides-2));
+ out.set(prev);let k=prev.length;
+ for(let j=1;j<sides-1;j++){
+   out[k++]=count;out[k++]=count+j;out[k++]=count+j+1;
+   out[k++]=count+sides;out[k++]=count+sides+j+1;out[k++]=count+sides+j;
+ }
+ g.setIndex(new T.BufferAttribute(out,1));return g;
+}
 const makePole = (() => {
   const T = THREE, V = (x,y,z) => new T.Vector3(x,y,z), up = V(0,1,0);
   const shapes = new Map(), surfaces = {};
@@ -2704,7 +2775,7 @@ const makePole = (() => {
     }
     function cable(m,r,...path){
       const curve=new T.CatmullRomCurve3(path);
-      return mesh(new T.TubeGeometry(curve,(path.length-1)*5,r,6,false),m);
+      return mesh(closedTube(curve,(path.length-1)*5,r,6),m);
     }
     function bolt(x,y,z,s=1,m=bright,dir=1){
       cyl(iron,x,y,z,.041*s,.007*s,12).rotation.x=Math.PI/2;
@@ -2719,25 +2790,31 @@ const makePole = (() => {
     }
     function pin(x,y,z,offset=.106,levels=heads,material=glaze,scale=1){
       const phase=hv.length%3;
+      // The centre pin sits on the end grain. Keep it seated with or
+      // without a pole cap, including the crown of the hook arrangement.
+      const stud=(length,r,sides)=>{
+        const pad=(!aFrame&&Math.abs(x)<.001&&Math.abs(z)<.001&&Math.abs(y-top)<.04)?Math.max(.007,y-top+.008):.007;
+        cyl(iron,x,y+(length+.007-pad)/2,z,r,length+.007+pad,sides);
+      };
       if(arguments.length<6){
         const ins=mods.pins?.[phase]||n.ins;
         material=ins==='brown'?bronze:ins==='glass'?glass:ceramic;
         offset+=mods.offsets?.[phase]||0;
         if(ins==='sdi'){
-          if(!kit)cyl(iron,x,y+offset*.5,z,.012,offset+.014,14);
+          if(!kit)stud(offset,.012,14);
           return makeRealPole.mountSDI(root,V(x,y+offset,z));
         }
         if(ins==='tp'){
           // Anchor the unmodified porcelain to the GLB stud, then put the
           // conductor in the waist of the ceramic profile, below the dome.
           const seat=y+offset+(kit?0:.093);
-          if(!kit)cyl(iron,x,(y+seat)*.5,z,.010,seat-y,16);
+          if(!kit)stud(seat-y,.010,16);
           fitting(root,'tp',fitting.tp,x,seat,z);
           return V(x+(x<0?-.051:.051),seat+.03,z);
         }
       }
       const base=y+offset;
-      if(!kit||arguments.length>=6)cyl(iron,x,y+offset*.5,z,.012*scale,offset+.014,14);
+      if(!kit||arguments.length>=6)stud(offset,.012*scale,14);
       if(material===glass){
         const skirts=levels>3?3:2;
         mesh(glassShape(skirts),material,x,base,z).scale.setScalar(scale);
@@ -3051,7 +3128,8 @@ const makePole = (() => {
       const y=armY,z=.234;
       root.userData.armWidth=3.376;
       const rear=root.userData.backHV=[];
-      const centre=pin(0,top+.025,0,.104);
+      // The centre jumper is supported separately, independent of L1 settings.
+      const centre=pin(0,top+.025,0,.104,heads,glaze);
       for(const s of [-1,1]){
         box(steel,0,y,s*z,3.376,.138,.093);
         for(const v of [-1,1])box(v>0?bright:iron,0,y+v*.071,s*z,3.39,.015,.15);
@@ -3484,8 +3562,8 @@ const makePole = (() => {
       else for(const x of centers)shaft(x);
       if(!lvOnly){
         if(layout==='cornerArm'&&plain&&!pair&&!aFrame){
-          fitting(root,'elbow',mods.dark?fitting.dark:fitting.steel,0,top);
-          root.userData.armWidth=2.35;
+          const elbow=fitting(root,'elbow',mods.dark?fitting.dark:fitting.steel,0,top);
+          root.userData.armWidth=elbow.geometry.boundingBox.getSize(V()).x;
           const dir=V(mods.pull==='right'?1:-1,-.38,0).normalize();
           for(const [i,x] of [-1.2305,-.0905,1.2305].entries()){
             const p=stringSet(V(x,top-.4305,.143),dir,high?3:2,i);
@@ -3499,12 +3577,16 @@ const makePole = (() => {
         }
         else if(kit){
           const surface=mods.dark?fitting.dark:fitting.steel,width=1+(mods.spacing||0)/.6;
-          fitting(root,'arm',surface,0,armY).scale.x=width;
+          const rail=fitting(root,'arm',surface,0,armY);
+          rail.scale.x=width;
+          root.userData.armWidth=rail.geometry.boundingBox.getSize(V()).x*width;
+          root.userData.pinSeats=[];
           for(let i=0;i<3;i++){
             const [sx,sy,z]=armSockets[i],x=sx*width,y=armY+sy-.215;
             const extra=mods.offsets?.[i]||0,foot=i===1?.045:.095;
             const scale=1+extra/(.215+foot);
             fitting(root,'pin'+i,surface,x,y+foot*(scale-1),z).scale.y=scale;
+            root.userData.pinSeats.push(V(x,y+.215+extra,z));
             hv.push(pin(x,y,z,.215));
           }
         }
@@ -4464,7 +4546,7 @@ function batch(model){
    if(mat.isMeshStandardMaterial&&mat.onBeforeCompile===T.Material.prototype.onBeforeCompile)mat.onBeforeCompile=skyReflection;
    if(o.geometry.userData.fitting){
      // The detailed imported buffers are shared by all posts, including the preview.
-     const fine=new T.Mesh(o.geometry,o.material);
+     const fine=new T.Mesh(makeRealPole.forDisplay(o.geometry),o.material);
      if(o.material.onBeforeCompile===T.Material.prototype.onBeforeCompile)o.material.onBeforeCompile=skyReflection;
      fine.matrixAutoUpdate=false;fine.matrix.copy(o.matrixWorld);
      fine.userData.level=1;fine.receiveShadow=fine.castShadow=true;
@@ -4559,7 +4641,7 @@ const streetLights=(()=>{
    const m=new T.MeshStandardMaterial({color,metalness,roughness,...extras});
    m.userData.fixed=true;return m;
  };
- const housing=mat(0x758087,.47,.42),reflector=mat(0xd5dfe6,.79,.18,{side:T.DoubleSide});
+ const housing=mat(0x758087,.47,.42,{side:T.DoubleSide}),reflector=mat(0xd5dfe6,.79,.18,{side:T.DoubleSide});
  const seal=mat(0x282929,.05,.79),arc=mat(0xfaf0d8,0,.25),lens=mat(0xdde8ee,.09,.13,{transparent:true,opacity:.27,depthWrite:false,side:T.DoubleSide});
  const metal=mat(0x8c9497,.54,.42),warm=new T.Color(0xff912e);
  const tube=new T.CylinderGeometry(1,1,1,16),ring=new T.CylinderGeometry(.145,.145,.075,24);
@@ -5067,8 +5149,8 @@ function undo(redo=false){
  toast(redo?'Tehty uudelleen':'Viimeisin työ kumottu');
 }
 const prices={wood:780,a:1410,pair:1590,concrete:1280,single:9300,tower:28900};
-const poleName={wood:'Puupylväs',a:'A-pylväs',pair:'H-pylväs',concrete:'Betonipylväs'},txName={single:'Yksipylväsmuuntamo',pair:'Kaksipylväsmuuntamo',tower:'Tornimuuntamo'};
-const armName={cornerArm:'Kulmaorsi',kit:'Kolmio-orsi 1 200 mm',branch:'Haaroitusorsi',vertical:'Pystyorsi',strain:'Kiristysorsi',suspension:'Orsi ja riippueristimet',hook:'Koukkuasennus',double:'Kaksoisorsi',pas:'PAS-kannatusorsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Yksipuolinen orsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
+const poleName={wood:'Puupylväs',a:'A-pylväs',pair:'Portaalipylväs',concrete:'Betonipylväs'},txName={single:'Pylväsmuuntamo · 1 pylväs',pair:'Pylväsmuuntamo · 2 pylvästä',tower:'Tornimuuntamo'};
+const armName={cornerArm:'Kulmaorsi',kit:'Kolmio-orsi',branch:'Haaroitusorsi',vertical:'Pystyjärjestys',strain:'Kiristysorsi',suspension:'Riippueristinketjut',hook:'Koukut ja latvatappi',double:'Kaksoisorsi',pas:'PAS-kannatusorsi',wood:'Puinen taso-orsi',steel:'Teräksinen taso-orsi',side:'Sivuorsi',delta:'Kolmio-orsi'},guyName={none:'Ei haruksia',single:'Yksi harus',double:'Kaksi harusta'};
 const realName={straight:'Kannatuspylväs',corner:'Kulmapylväs',transformer:'Pylväsmuuntamo'};
 const title=n=>n.mods?.lampOnly?'Valaisinpylväs':n.real?realName[n.real]+(n.real==='transformer'?'':' '+n.variant):n.kind==='switch'?'Erotinpylväs':n.kind==='source'?'Syöttöpiste':n.kind==='tx'?txName[n.tx]:n.kind==='farm'?'Pihapiiri':poleName[n.pole];
 function costOf(n){
@@ -5245,7 +5327,7 @@ function wireMesh(a,b,v,pas=false,runs=1){
  const group=new T.Group();
  function add(path,radius,mat,faces=6){
    const curve=new T.CatmullRomCurve3(path);
-   const tube=new T.TubeGeometry(curve,path.length-1,radius,faces,false);
+   const tube=closedTube(curve,path.length-1,radius,faces);
    if(mat===cableMat){
      const u=tube.attributes.uv,length=curve.getLength(),distance=new Float32Array(u.count);
      for(let i=0;i<distance.length;i++)distance[i]=u.getX(i)*length;
@@ -5337,8 +5419,15 @@ function align(yaw,base=0){
  const d=wrapRad(yaw-base);
  return base+(d>PI/2?d-PI:d< -PI/2?d+PI:d);
 }
+// Rotate a copied layout into the new bearing. Existing map anchors are
+// intentionally world-relative when editing a pole already in the ground.
+function turnedStays(items,angle){
+ if(!items)return;
+ const c=Math.cos(angle),s=Math.sin(angle);
+ return items.map(a=>({...a,dx:a.dx*c+a.dz*s,dz:a.dz*c-a.dx*s}));
+}
 function makeNew(p,id,kind='pole',yaw=cfg.yaw){
- return {id,x:p.x,z:p.z,kind,mods:cfg.mods,stays:cfg.stays?.map(a=>({...a})),real:cfg.real||undefined,variant:cfg.real?cfg.variant:undefined,pole:cfg.pole,arm:cfg.arm,guy:cfg.guy,v:cfg.v,tx:kind==='tx'?cfg.tx:undefined,yaw,finish:cfg.finish,ins:cfg.ins,locked:mode!=='line'&&!!cfg.yaw};
+ return {id,x:p.x,z:p.z,kind,mods:cfg.mods,stays:turnedStays(cfg.stays,yaw-cfg.yaw),real:cfg.real||undefined,variant:cfg.real?cfg.variant:undefined,pole:cfg.pole,arm:cfg.arm,guy:cfg.guy,v:cfg.v,tx:kind==='tx'?cfg.tx:undefined,yaw,finish:cfg.finish,ins:cfg.ins,locked:mode!=='line'&&!!cfg.yaw};
 }
 function spanProblem(a,b,v){
  const len=dist(a,b);if(len<5)return 'Pylväät ovat liian lähellä toisiaan.';
@@ -5511,11 +5600,11 @@ function clearPreview(){
  }
  $('measure').hidden=true;
 }
-function ghostAt(n,bad=false){
- const key=[JSON.stringify(n.mods),n.stays?JSON.stringify(n.stays):'',n.real,n.variant,n.kind,n.arm,n.pole,n.guy,n.tx,n.v,n.ins,n.finish,n.open].join('.');
+function ghostAt(n,bad=false,runs=n.v===.23&&!n.mods?.lampOnly?(n.mods?.amka||1):0){
+ const key=[runs,JSON.stringify(n.mods),n.stays?JSON.stringify(n.stays):'',n.real,n.variant,n.kind,n.arm,n.pole,n.guy,n.tx,n.v,n.ins,n.finish,n.open].join('.');
  let proto=ghostCache.get(key);
  if(!proto){
-   proto=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?(n.mods?.amka||1):0).root;ghostCache.set(key,proto);
+   proto=makeVisual(n,runs).root;ghostCache.set(key,proto);
    if(ghostCache.size>14){
      const first=ghostCache.keys().next().value;
      freeGroup(ghostCache.get(first));ghostCache.delete(first);
@@ -5523,9 +5612,15 @@ function ghostAt(n,bad=false){
  }
  let g=ghostCopies[ghostCount++];
  if(!g){g=new T.Group();scene.add(g);ghostCopies.push(g)}
- if(g.userData.source!==proto){
-   g.clear();g.userData.source=proto;
-   for(const child of proto.children)if(child.userData.level!==1)g.add(new T.Mesh(child.geometry,ghostMat));
+ const detailed=dist(n,camera.position)<36;
+ if(g.userData.source!==proto||g.userData.detailed!==detailed){
+   g.clear();g.userData.source=proto;g.userData.detailed=detailed;
+   for(const child of proto.children){
+     if(child.userData.level===(detailed?-1:1))continue;
+     const part=new T.Mesh(child.geometry,ghostMat);
+     if(child.userData.level===1){part.matrixAutoUpdate=false;part.matrix.copy(child.matrix)}
+     g.add(part);
+   }
  }
  for(const p of g.children)p.material=bad?errorMat:ghostMat;
  g.visible=true;g.position.set(n.x,height(n.x,n.z),n.z);g.rotation.y=n.yaw||0;g.updateMatrixWorld(true);
@@ -5559,7 +5654,17 @@ function guide(a,b,v,bad,runs=1,pas=isPas(cfg)){
 function showPlan(a,b,mouse){
  const plan=design(a,b),bad=!!plan.error;
  if(plan.chain){
-   const models=plan.chain.map(n=>lookup.has(n.id)?visualOf(lookup.get(n.id)):ghostAt(n,bad));
+   const models=plan.chain.map((n,i)=>{
+     const original=lookup.get(n.id);
+     if(!original)return ghostAt(n,bad,cfg.v===.23?Math.max(plan.edges[i-1]?.runs||1,plan.edges[i]?.runs||1):0);
+     const vis=visualOf(original);
+     if(original===n||original.yaw===n.yaw)return vis;
+     // Preview a bend at its final sockets without changing the saved pole.
+     const matrix=new T.Matrix4().makeRotationY(n.yaw);
+     matrix.setPosition(vis.root.position);
+     const data=vis.root.userData;
+     return {...extraEyes(data,matrix),hv:data.hv.map(p=>p.clone().applyMatrix4(matrix)),lv:data.lv.clone().applyMatrix4(matrix)};
+   });
    profileDraft={plan,models};
    for(const cut of plan.splits){
      const obj=models[plan.chain.indexOf(cut.n)];
@@ -5572,7 +5677,7 @@ function showPlan(a,b,mouse){
  measure(mouse,label+(bad?(label?'\n':'')+plan.error:plan.splits.length?'\nLiitä johtoon  ·  '+volts(cfg.v):b.snap?'\n'+b.snap:b.id?'\n'+(b.model?.name||title(b))+'  '+(b.id>0?num(b.id):''):''),bad);
 }
 function ghostInsert(ins,bad){
- const v=ghostAt(ins.n,bad);
+ const v=ghostAt(ins.n,bad,ins.e.v===.23?ins.e.runs||1:0);
  for(const id of [ins.e.a,ins.e.b])guide(v,visualOf(lookup.get(id)),ins.e.v,bad,ins.e.runs,!!ins.e.pas);
 }
 function movePlan(p,preview){
@@ -5580,8 +5685,10 @@ function movePlan(p,preview){
  const n={...moving,x:p.x,z:p.z};
  const links=adj(n.id),neighbors=links.filter(e=>e.v===n.v).map(e=>otherEnd(e,n.id));
  if(!n.locked&&n.kind==='pole'&&neighbors.length&&neighbors.length<=2){
-   const dir=towards(n,neighbors[0]);
-   n.yaw=align(dir+(neighbors.length===2?wrapRad(towards(neighbors[1],n)-dir)*.5:0),n.yaw);
+   const dir=towards(neighbors[0],n);
+   // Bisect the incoming and outgoing *travel* bearings. Using two
+   // outgoing bearings turned a straight pole through 90° on a move.
+   n.yaw=align(dir+(neighbors.length===2?wrapRad(towards(n,neighbors[1])-dir)*.5:0),n.yaw);
  }
  let reason=legalPoint(n),extra=0;
  const edges=links.map(e=>{
@@ -5594,7 +5701,7 @@ function movePlan(p,preview){
  if(!affordable(cost))reason=reason||'Kassa ei riitä siirtoon.';
  if(preview){
    parts.get(n.id).root.visible=false;hiddenDrag=n.id;
-   const obj=ghostAt(n,!!reason);
+   const obj=ghostAt(n,!!reason,rackSize(n));
    for(const e of edges){spans.get(edgeKey(e)).visible=false;guide(obj,visualOf(otherEnd(e,n.id)),e.v,!!reason,e.runs,!!e.pas)}
  }
  return {n,edges,reason,cost};
@@ -6126,12 +6233,12 @@ let mapPower=false,editorReturn=null,lockedRotation=false,editingBackup=null;
 $('silence').onclick=mixer.toggle;mixer.sync();
 const toolNames={survey:'Mittaus',stay:'Tuenta',look:'Kamera',pole:'Pylväs',line:'Linjaveto',tx:'Muuntamo',move:'Siirrä rakennetta',switch:'Erotinpylväs',erase:'Purku'};
 const cursor=()=>editing?'grab':mode==='look'?'grab':mode==='erase'?'pointer':mode==='move'?'move':'crosshair';
-const insNames={sdi:'SDI-38',tp:'Turun Posliini',white:'Posliini',glass:'Lasi',brown:'Ruskea posliini'};
+const insNames={sdi:'SDI38',tp:'Turun Posliini',white:'Posliini',glass:'Lasi',brown:'Ruskea posliini'};
 function materialName(n){
  const names=[0,1,2].map(i=>phaseName(n,i));
  return new Set(names).size===1?names[0]:'Vaihekohtaiset eristimet';
 }
-const wireTitle=n=>n.v===.23?'AMKA · 400 / 230 V':isPas(n)?'20 kV · PAS, musta':volts(n.v)+' · Avojohto, Al';
+const wireTitle=n=>n.v===.23?'AMKA · 400 / 230 V':isPas(n)?'20 kV · PAS':volts(n.v)+' · Paljas Al';
 function lineHint(){
  if(lineStart)return 'Napsauta maata, pylvästä tai johtoa  ·  Esc päättää vedon';
  return 'Vedä pylväästä tai johdosta  ·  Shift lukitsee suunnan';
@@ -6260,7 +6367,7 @@ function inspect(n){
  $('heading').textContent=title(n);showSummary(n);
  const live=energy.get(n.id),on=live.size>0,source=n.kind==='source',sw=n.kind==='switch';
  $('props').innerHTML='<div class="live '+(on&&!n.open?'':'dead')+'">'+(n.open?'Erotin auki':on?[...live].map(volts).join(' · '):'Jännitteetön')+'</div><strong>'+
- (n.tx==='tower'?'Tornimuuntamo':n.mods?.lampOnly&&!rackSize(n)?'SON-T 100 W':n.v===.23?'AMKA':armName[n.arm])+'</strong>'+(n.tx==='tower'?'Aumakatto':n.v===.23?guyName[n.guy]:materialName(n))+'<br>'+((topPoint(n).y-height(n.x,n.z)).toFixed(1).replace('.',','))+' m · '+adj(n.id).length+' johtoväliä'+(rackSize(n)?'<br>'+rackSize(n)+' × AMKA':'');
+ (n.tx==='tower'?'Tornimuuntamo':n.mods?.lampOnly&&!rackSize(n)?'SON-T 100 W':n.v===.23?'AMKA':armName[n.arm])+'</strong>'+(n.tx==='tower'?'Aumakatto':n.v===.23?guyName[n.guy]:materialName(n))+'<br>'+((topPoint(n).y-height(n.x,n.z)).toFixed(1).replace('.',','))+' m · '+adj(n.id).length+(adj(n.id).length===1?' jänne':' jännettä')+(rackSize(n)?'<br>'+rackSize(n)+' × AMKA':'');
  $('copy').hidden=source;
  $('toggleSwitch').hidden=!sw;$('toggleSwitch').textContent=n.open?'Sulje erotin':'Avaa erotin';
  $('toggleSwitch').onclick=()=>toggleSwitch(n);
@@ -6286,29 +6393,31 @@ function restoreEdit(){
 }
 function rotateOption(direction=1){
  if(!['pole','switch','tx'].includes(mode))return;
- cfg.yaw=wrapRad(cfg.yaw+PI/12*direction);lockedRotation=true;form();
+ const delta=PI/12*direction;
+ if(!editing&&cfg.stays)cfg.stays=turnedStays(cfg.stays,delta);
+ cfg.yaw=wrapRad(cfg.yaw+delta);lockedRotation=true;form();
 }
 const presets=[
- ['Kulmaorsi','Kulmarullat · lasiketjut','line',{arm:'cornerArm',mods:{wood:'pine',chain:true}}],
+ ['Kulmaorsi','Vetopyöräkannattimet','line',{arm:'cornerArm',mods:{wood:'pine',chain:true}}],
  ['Valaisinpylväs','100 W · suurpainenatrium','pole',{v:.23,mods:{lamp:true,lampOnly:true}}],
  ['Tievarsi','20 kV · katuvalo','line',{arm:'kit',ins:'tp',mods:{wood:'cu',lamp:true}}],
  ['Kaksi AMKA-johtoa','0,4 kV · katuvalo','line',{v:.23,mods:{lamp:true,amka:2}}],
  ['Kolmio-orsi 1 200','Kelo · Turun Posliini','line',{arm:'kit',ins:'tp',mods:{wood:'kelo',cap:false}}],
  ['Kuparikyllästetty','Kolmio · uusi mänty','line',{arm:'kit',ins:'tp',mods:{wood:'cu'}}],
  ['Kyllästetty mänty','Kolmio · lasi','line',{arm:'kit',ins:'glass',mods:{wood:'pine'}}],
- ['Lasiketju 20','2 × Ø175 · kiristys','line',{arm:'strain',mods:{wood:'pine',chain:true}}],
- ['Lasiketju 45','3 × Ø175 · kiristys','line',{v:45,arm:'strain',mods:{wood:'cu',chain:true}}],
- ['Kannatuspylväs','20 kV · SDI-38','line',{real:'straight',arm:'steel',ins:'sdi'}],
+ ['Vetoeristinketju','20 kV · 2 lasilautasta','line',{arm:'strain',mods:{wood:'pine',chain:true}}],
+ ['Vetoeristinketju','45 kV · 3 lasilautasta','line',{v:45,arm:'strain',mods:{wood:'cu',chain:true}}],
+ ['Kannatuspylväs','20 kV · SDI38','line',{real:'straight',arm:'steel',ins:'sdi'}],
  ['Kulmapylväs','20 kV · harukset','line',{real:'corner',arm:'steel',guy:'double'}],
- ['Jakelumuuntamo','20 kV · yksi pylväs','tx',{real:'transformer',arm:'steel',tx:'single'}],
+ ['Pylväsmuuntamo','20 kV · yksi pylväs','tx',{real:'transformer',arm:'steel',tx:'single'}],
  ['Haaroitusorsi','Poikittainen haara','line',{arm:'branch',ins:'brown'}],
- ['Kiristysorsi','Kiristyseristimet','line',{arm:'strain',guy:'double',ins:'glass'}],
- ['Pystyorsi','Vaiheet allekkain','line',{arm:'vertical',finish:'aged'}],
- ['Riippueristimet','45 kV · H-pylväs','line',{v:45,pole:'pair',arm:'suspension',ins:'glass',guy:'double'}],
+ ['Kiristysorsi','Vetoeristimet · jompit','line',{arm:'strain',guy:'double',ins:'glass'}],
+ ['Pystyjärjestys','Kolme sivuortta','line',{arm:'vertical',finish:'aged'}],
+ ['Riippueristinketjut','45 kV · portaali','line',{v:45,pole:'pair',arm:'suspension',ins:'glass',guy:'double'}],
  ['Puuorsi','Puinen taso-orsi','line',{}],
- ['Koukkuasennus','Lasi · harmaa puu','line',{arm:'hook',finish:'aged',ins:'glass'}],
+ ['Koukkulinja','Latvatappi · lasi','line',{arm:'hook',finish:'aged',ins:'glass'}],
  ['A-pylväs','Koukut · posliini','line',{arm:'hook',pole:'a',finish:'aged'}],
- ['Taso-orsi','Teräs · SDI-38','line',{arm:'steel',finish:'aged',ins:'sdi'}],
+ ['Taso-orsi','Teräs · SDI38','line',{arm:'steel',finish:'aged',ins:'sdi'}],
  ['PAS-johto','Päällystetty avojohto','line',{arm:'pas'}],
  ['Kaksoisorsi','Kaksi ortta','line',{arm:'double',guy:'double',ins:'brown'}],
  ['Erotinpylväs','Linjaerotin','switch',{arm:'steel',guy:'single',ins:'brown',finish:'aged'}],
@@ -6316,7 +6425,7 @@ const presets=[
  ['Pylväsmuuntamo','Paisuntasäiliö','tx',{tx:'single',arm:'steel',ins:'brown',guy:'single'}],
  ['Tornimuuntamo','Tiili · peltikatto','tx',{tx:'tower'}],
  ['AMKA','Riippukierrejohto · 0,4 kV','line',{v:.23}],
- ['Portaali','45 kV · runko','line',{v:45,pole:'pair',arm:'steel',guy:'double'}]
+ ['Portaalipylväs','45 kV · taso-orsi','line',{v:45,pole:'pair',arm:'steel',guy:'double'}]
 ];
 $('catalog').onclick=()=>catalog();
 $('presetPick').onclick=()=>catalog();
@@ -6332,7 +6441,9 @@ $('fold').onclick=()=>{folded=!folded;hints()};
 $('rotate').onclick=()=>rotateOption();$('rotBack').onclick=()=>rotateOption(-1);
 $('rotation').onclick=()=>{
  const e=editing?adj(editNode.id)[0]:null;
- cfg.yaw=e?align(towards(editNode,otherEnd(e,editNode.id))):0;lockedRotation=false;form();
+ const next=e?align(towards(editNode,otherEnd(e,editNode.id))):0;
+ if(!editing&&cfg.stays)cfg.stays=turnedStays(cfg.stays,next-cfg.yaw);
+ cfg.yaw=next;lockedRotation=false;form();
 };
 $('close').onclick=cancelEdit;
 $('finishLine').onclick=()=>moving?cancelEdit():clearLine();
@@ -6358,8 +6469,8 @@ function dialog(name,contents){
 
 function ledger(){
  const stats=electrify(),jobs=contracts(stats);
- const groups=[['Avojohto · 20 kV',e=>e.v===20&&!e.pas],['PAS · 20 kV',e=>e.v===20&&e.pas],
-   ['Avojohto · 45 kV',e=>e.v===45],['AMKA · 0,4 kV',e=>e.v===.23]];
+ const groups=[['Paljas avojohto · 20 kV',e=>e.v===20&&!e.pas],['PAS · 20 kV',e=>e.v===20&&e.pas],
+   ['Paljas avojohto · 45 kV',e=>e.v===45],['AMKA · 0,4 kV',e=>e.v===.23]];
  const ratio=(n,d)=>d?Math.round(100*n/d):0;
  const lengths=groups.map(([name,filter])=>{
    const links=s.edges.filter(filter),length=links.reduce((a,e)=>a+e.length,0);
@@ -6660,7 +6771,6 @@ function inSupports(){return !!studio&&!studio.photo&&studio.tab==='stay'}
 
 // The catalogue renders the actual construction meshes, including the uploaded FBX set.
 const variantGuy=(real,v)=>real!=='corner'?'none':v==='B'||v==='C'?'single':'double';
-const variantNote=(real,v)=>real==='corner'?guyName[variantGuy(real,v)]:v==='B'?'Matala eristin':'Vakio-orsi';
 let depot=null,lastModel=0;
 // Frame the visible assembly, including offset arms and luminaire brackets.
 // Use the actual model vertices once per selection. Keep the 8 corners for
@@ -6767,6 +6877,40 @@ function saveAsDesign(){
  };
 }
 $('keepDesign').onclick=saveAsDesign;
+// Preserve searches from older versions and common field terminology.
+function foldTerm(s){
+ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+   .replace(/sdi[\s-]*38/g,'sdi38').replace(/(\d)[.,](\d)/g,'$1$2')
+   .replace(/[\s\-·/×]+/g,' ').trim();
+}
+function catalogTerms([label,desc,kind,style]){
+ const n={...standard,...style,kind:kind==='line'?'pole':kind},m=n.mods||{};
+ const terms=[label,desc,volts(n.v),timberName(n),m.lamp?'valaisin suurpainenatrium SON katuvalo':''];
+ if(n.kind==='tx')terms.push(txName[n.tx],'jakelumuuntamo muuntaja',n.tx==='pair'?'kaksipylväsmuuntamo muuntajapylväikkö':n.tx==='single'?'yksipylväsmuuntamo muuntajapylväs':'');
+ else terms.push(poleName[n.pole],n.pole==='pair'?'H-pylväs portaali':'');
+ if(n.v===.23){
+   if(!m.lampOnly)terms.push('AMKA riippukierrejohto 400 230 V');
+ }else{
+   if(n.tx!=='tower')terms.push(armName[n.arm],{
+     hook:'koukkulinja koukkuasennus eristinkoukku latvatappi',
+     cornerArm:'kulmapylväs kulmarulla vekapyörä vetopyöräkannatin',
+     branch:'haara haarapylväs jomppi',strain:'kiristyspylväs kiristyseristin jomppi',
+     vertical:'pystyorsi sivuorsi',kit:'kolmioorsi',suspension:'riippueristin'
+   }[n.arm]);
+   const strings=['strain','suspension','cornerArm','branch'].includes(n.arm)&&n.tx!=='tower';
+   if(!strings||n.arm==='branch')terms.push('tappieristin');
+   for(let i=0;i<3;i++){
+     terms.push(phaseName(n,i));
+     if(strings)terms.push(chainName(n,i));
+   }
+   if(terms.includes('SDI38'))terms.push('posliini vetoholkki tappieristin');
+   if(strings&&[0,1,2].some(i=>usesGlass(n,i)))terms.push('lasiketju lasieristin');
+   terms.push(isPas(n)?'PAS päällystetty avojohto':'paljas avojohto alumiini');
+ }
+ if(n.stays?.some(a=>a.type==='wire')||!n.stays&&n.guy!=='none')terms.push('harus harukset');
+ if(n.stays?.some(a=>a.type==='prop'))terms.push('tukipylväs tukipuu');
+ return foldTerm(terms.join(' '));
+}
 function catalog(){
  const mine=readDesigns(),presets=[...builtins,...mine.map(designLabel)],own=i=>i>=builtins.length;
  if(!presets[lastModel])lastModel=0;
@@ -6790,7 +6934,9 @@ function catalog(){
  try{favorites=new Set(JSON.parse(localStorage.getItem(savedKey)||'[]'))}catch{}
  const groups=['Kaikki','20 kV','45 kV','Muuntamot','0,4 kV','★','Omat'];
  // Preserve saved stars when the product description changes.
- const mark=i=>own(i)?'mine/'+presets[i][0]:presets[i][0]+' '+presets[i][1];
+ const mark=i=>own(i)?'mine/'+presets[i][0]:'preset/'+i;
+ const legacy=["Kulmaorsi Kulmarullat · lasiketjut","Valaisinpylväs 100 W · suurpainenatrium","Tievarsi 20 kV · katuvalo","Kaksi AMKA-johtoa 0,4 kV · katuvalo","Kolmio-orsi 1 200 Kelo · Turun Posliini","Kuparikyllästetty Kolmio · uusi mänty","Kyllästetty mänty Kolmio · lasi","Lasiketju 20 2 × Ø175 · kiristys","Lasiketju 45 3 × Ø175 · kiristys","Kannatuspylväs 20 kV · SDI-38","Kulmapylväs 20 kV · harukset","Jakelumuuntamo 20 kV · yksi pylväs","Haaroitusorsi Poikittainen haara","Kiristysorsi Kiristyseristimet","Pystyorsi Vaiheet allekkain","Riippueristimet 45 kV · H-pylväs","Puuorsi Puinen taso-orsi","Koukkuasennus Lasi · harmaa puu","A-pylväs Koukut · posliini","Taso-orsi Teräs · SDI-38","PAS-johto Päällystetty avojohto","Kaksoisorsi Kaksi ortta","Erotinpylväs Linjaerotin","Pylväsmuuntamo Kaksi pylvästä","Pylväsmuuntamo Paisuntasäiliö","Tornimuuntamo Tiili · peltikatto","AMKA Riippukierrejohto · 0,4 kV","Portaali 45 kV · runko"];
+ legacy.forEach((key,i)=>{if(favorites.delete(key))favorites.add(mark(i))});
  for(const [old,name] of [['Kannatuspylväs 20 kV · teräsorsi','Kannatuspylväs'],['Taso-orsi Teräs · 1 100 mm','Taso-orsi']]){
    const i=presets.findIndex(p=>p[0]===name);
    if(i>=0&&favorites.delete(old))favorites.add(mark(i));
@@ -6806,11 +6952,10 @@ function catalog(){
    favIcon();if(filter===5)list();
  };
  const matches=i=>filter===0||filter===1&&presets[i][2]!=='tx'&&[undefined,20].includes(presets[i][3].v)||filter===2&&presets[i][3].v===45||filter===3&&presets[i][2]==='tx'||filter===4&&presets[i][3].v===.23||filter===5&&favorites.has(mark(i))||filter===6&&own(i);
- const visible=i=>{
-   const [label,desc,kind,st]=presets[i],info=[label,desc,volts(st.v||20),kind==='tx'?txName[st.tx]:poleName[st.pole||'wood'],st.mods?.lampOnly?'Katuvalo':st.v===.23?'AMKA':armName[st.arm||'wood'],st.mods?.lamp?'valaisin suurpainenatrium':'',timberName(st),insNames[st.real==='corner'?'sdi':st.ins||'white']].join(' ').toLowerCase();
-   return matches(i)&&String($('catalogSearch').value||'').trim().toLowerCase().split(/\s+/).every(word=>info.includes(word));
- };
- $('catalogSearch').oninput=()=>list();
+ const indexTerms=presets.map(catalogTerms);
+ let query=[];
+ const visible=i=>matches(i)&&query.every(word=>indexTerms[i].includes(word));
+ $('catalogSearch').oninput=()=>{query=foldTerm($('catalogSearch').value).split(/\s+/).filter(Boolean);list()};
  const pivot=V();
  let previous=0,run=false,range=0,lastWidth=0,lastHeight=0;
  function render(){if(!run){run=true;requestAnimationFrame(paint)}}
@@ -6826,7 +6971,7 @@ function catalog(){
    const inset=h>360?48:h>228?38:29;
    const content=Math.max(.46,1-inset*2/h);
    const r=bounds?distance*fitModel(bounds,dir,eye.aspect/content,.88*content):distance;
-   const t=!range||reducedMotion()?1:1-Math.exp(-Math.min(.045,(now-previous)/1000)*12);
+   const t=!range||reducedMotion()?1:1-Math.exp(-clamp((now-previous)/1000,0,.045)*12);
    range=mix(range,r,t);pivot.lerp(center,t);previous=now;
    eye.position.copy(pivot).addScaledVector(dir,range);eye.lookAt(pivot);engine.render(stage,eye);
    if(spin||Math.abs(r-range)+pivot.distanceTo(center)>.001)render();
@@ -6847,13 +6992,13 @@ function catalog(){
    const adjustable=!own(index)&&['corner','straight'].includes(style.real);
    spec={...standard,...style,kind:kind==='line'?'pole':kind,id:3,x:0,z:0,variant,yaw:0};
    if(style.stays&&style.yaw){
-     const c=Math.cos(style.yaw),s=Math.sin(style.yaw);
-     spec.stays=style.stays.map(a=>({...a,dx:a.dx*c-a.dz*s,dz:a.dx*s+a.dz*c}));
+     spec.stays=turnedStays(style.stays,-style.yaw);
    }
    if(adjustable)spec.guy=variantGuy(spec.real,variant);
    if(depot.root)freeGroup(depot.root);
    favIcon();$('lampZoom').hidden=!spec.mods?.lamp;
-   $('detail').textContent=spec.v===.23?'Lähikuva':'Orsi';
+   $('detail').textContent=spec.v===.23||spec.arm==='hook'?'Lähikuva':'Orsi';
+   $('detail').hidden=spec.tx==='tower';
    engine.shadowMap.needsUpdate=true;
    depot.root=makeVisual(spec,spec.v===.23&&!spec.mods?.lampOnly?spec.mods?.amka||1:0).root;depot.root.position.set(0,0,0);stage.add(depot.root);
    $('modelName').textContent=label;
@@ -6869,6 +7014,8 @@ function catalog(){
    for(const b of $$('[data-model]'))b.classList.toggle('active',+b.dataset.model===index);
    for(const b of $$('[data-variant]'))b.classList.toggle('sel',b.dataset.variant===variant);
    range=0;resetCamera(zoomed);
+   // Present a real frame before thumbnail jobs can occupy the first RAF.
+   if(!lastWidth)paint(performance.now());
  }
  function list(){
    $('rackFilters').innerHTML=groups.map((label,i)=>'<button data-group="'+i+'" class="'+(i===filter?'active':'')+'">'+label+'</button>').join('');
@@ -6891,7 +7038,7 @@ function catalog(){
    catch{$('forgetCheck').textContent='Poistaminen epäonnistui.';return}
    favorites.delete(mark(chosenIndex));
    try{localStorage.setItem(savedKey,JSON.stringify([...favorites]))}catch{}
-   mine.splice(i,1);presets.splice(chosenIndex,1);
+   mine.splice(i,1);presets.splice(chosenIndex,1);indexTerms.splice(chosenIndex,1);
    chosenIndex=lastModel=mine.length?builtins.length+Math.min(i,mine.length-1):0;variant='A';
    list();
  };
@@ -6954,55 +7101,91 @@ function timberName(n){
  const wood=n.pole==='a'?null:n.mods?.wood;
  return ({kelo:'Keloutunut mänty',pine:'Kyllästetty mänty',cu:'Kuparikyllästetty mänty'})[wood]||(n.finish==='aged'?'Harmaantunut puu':'Kyllästetty puu');
 }
-function phaseName(n,i){
+function usesGlass(n,i){
  const m=n.mods||{};
- if(['cornerArm','strain','suspension'].includes(n.arm)){
-   if(m.sdiChains?.[i])return 'SDI-38';
-   const count=m.counts?.[i]||m.discs||(n.v===45?3:2);
-   return (m.strings?.[i]??m.chain)?count+' × Ø175 mm · lasi':n.arm==='suspension'?'Riippueristin':'Kiristyseristin';
- }
- const pin=m.pins?.[i]||n.ins;
- if(n.real&&n.real!=='transformer'&&(!pin||pin==='white'))return 'SDI-38';
+ return !m.sdiChains?.[i]&&!!(m.strings?.[i]??m.chain);
+}
+function chainName(n,i){
+ const m=n.mods||{};
+ if(m.sdiChains?.[i])return 'SDI38';
+ const name=n.arm==='suspension'?'Riippueristinketju':'Vetoeristinketju';
+ if(!usesGlass(n,i))return name;
+ const count=m.counts?.[i]||m.discs||(n.v===45?3:2);
+ return name+' · '+count+' × Ø175 mm · lasi';
+}
+function phaseName(n,i){
+ if(n.v===.23)return n.mods?.lampOnly?'Valaisin':'AMKA';
+ if(n.tx!=='tower'&&['cornerArm','strain','suspension'].includes(n.arm))return chainName(n,i);
+ const pin=n.mods?.pins?.[i]||n.ins;
+ if(n.real&&n.real!=='transformer'&&(!pin||pin==='white'))return 'SDI38';
  return insNames[pin]||'Posliini';
+}
+function structureNote(n){
+ if(n.tx==='tower')return 'Tornimuuntamossa muuntaja on rakennuksen sisällä. Keskijännitejohto päättyy kattotelineeseen.';
+ if(n.kind==='tx')return 'Pylväsmuuntamo on koko rakenne. Muuntaja on sen pylväisiin kiinnitetty laite.';
+ if(n.v===.23)return n.mods?.lampOnly?'Valaisinpylväs ilman AMKA-johtoa.':'AMKA on pienjänniteverkon riippukierrejohto. Tämän pelin jännitetaso on 400/230 V.';
+ if(n.kind==='switch')return 'Erotinpylvään linjaerotin yhdistää tai erottaa johto-osuudet pelin verkossa.';
+ return ({
+  hook:'Koukkulinjassa yksi eristin on latvatapilla ja kaksi pylvään sivuilla eristinkoukuissa. Rakenteessa ei ole poikkiortta.',
+  cornerArm:'Kulmaorsi kantaa sivulle suuntautuvia eristimiä. Ketjujen päissä olevia vetopyöräkannattimia kutsutaan pelissä myös vekapyöriksi.',
+  strain:'Kiristysorren molemmilla puolilla on erilliset eristimet. Vaiheen päät yhdistää johdinlenkki eli jomppi.',
+  suspension:'Portaalipylvään kahden jalan välissä on orsi, josta eristinketjut riippuvat.',
+  branch:'Runkolinja jatkuu ylemmällä orrella. Poikittaisen haaran eristimet ovat alempana omalla orrellaan.',
+  vertical:'Vaiheet ovat päällekkäin kolmella erillisellä sivuorrella.',
+  double:'Kaksoisorrella sama vaihe tukeutuu kahteen peräkkäiseen eristimeen.',
+  kit:'Kolmio-orren keskimmäinen orsitappi on laitimmaisia ylempänä.',
+  delta:'Vaiheet muodostavat kolmion. Keskimmäinen vaihe on kahta muuta ylempänä.',
+  pas:'Kapealla taso-orrella on lyhyt tappijako. PAS tarkoittaa päällystettyä avojohtoa.',
+  side:'Sivuorrella kaikki kolme vaihetta ovat samalla puolella pylvästä.'
+ })[n.arm]||'Taso-orren kolme vaihetta ovat vierekkäin. Tappijako tarkoittaa vierekkäisten orsitappien välimatkaa.';
 }
 function describeModel(n,root){
  const {hv,lv,armPitch,armWidth,footToTop}=root.userData,m=n.mods||{},am=n.v===.23,tower=n.tx==='tower';
  const points=am?[lv]:hv,top=Math.max(...points.map(p=>p.y));
- const linked=lookup.get(n.id)===n?adj(n.id).filter(e=>e.v===20):[];
- const coatings=new Set(linked.map(e=>!!e.pas));
- const coated=linked.length?!!linked[0].pas:isPas(n);
- const clear=am&&m.lampOnly&&!root.userData.runs?'Ei johtoa':am?'AMKA-riippukierrejohto':coatings.size>1?'Alumiini + PAS':coated?'PAS · musta päällyste':'Avojohto · alumiini';
+ const draft=studio?.draft===n;
+ const linked=draft||lookup.get(n.id)===n?adj(n.id).filter(e=>e.v===20):[];
+ const coatings=new Set(linked.map(e=>draft?proposedPas(e):!!e.pas));
+ const coated=linked.length?coatings.has(true):isPas(n);
+ const clear=am&&!root.userData.runs?'Ei johtoa':am?'AMKA-riippukierrejohto':coatings.size>1?'Paljas + päällystetty avojohto':coated?'Päällystetty avojohto (PAS)':'Paljas avojohto · Al';
  const pair=n.kind==='source'||n.kind==='tx'&&n.tx==='pair'||n.kind==='pole'&&n.pole==='pair';
  const count=tower?0:pair||n.pole==='a'?2:1,items=supportList(n);
  const brief=[['Jännitetaso',n.kind==='source'?'20 / 45 kV':n.kind==='tx'?volts(n.v)+' / 0,4 kV':volts(n.v)],
-   ['Runkomateriaali',timberName(n)],['Ylin liitos',metric(top)],!am&&['Uloimpien väli¹',metric(Math.abs(hv[2].x-hv[0].x))]];
+   ['Runkomateriaali',timberName(n)],[am&&!root.userData.runs?'Pylvään latva':'Ylin johdin',metric(am&&!root.userData.runs?footToTop:top)],!am&&['L1–L3 vaakaväli¹',metric(Math.abs(hv[2].x-hv[0].x))]];
  const main=[brief[0],['Johto',clear],brief[1],count&&['Runkoja',count+' kpl'],
-   footToTop&&['Pylvään latva',metric(footToTop)],brief[2],
+   footToTop&&(!am||root.userData.runs)&&['Pylvään latva',metric(footToTop)],brief[2],
    ['Haruksia',items.filter(a=>a.type==='wire').length+' kpl'],['Tukipylväitä',items.filter(a=>a.type==='prop').length+' kpl']];
  if(m.wood&&n.pole!=='a'&&n.pole!=='concrete'&&!tower)main.push(['Rungon pituus',metric(footToTop*1.18)],['Latvahattu',m.cap===false?'Ei':'Kyllä']);
  if(m.lamp)main.push(['Katuvalo','SON-T · 100 W'],['Valopiste',metric(root.userData.lamp.y)],['Varren ulottuma',metric(m.lightArm??2.3)],['Varren suunta',(m.lightAngle??180)+'°']);
- if(n.arm==='cornerArm')main.push(['Kulmarullia','3 kpl'],['Vetosuunta',m.pull==='right'?'Oikealle':'Vasemmalle']);
+ const rollers=root.children.filter(c=>c.geometry.userData.fitting==='roller').length;
+ if(rollers)main.push(['Vetopyöräkannattimia',rollers+' kpl'],['Vetosuunta',m.pull==='right'?'Oikealle':'Vasemmalle']);
  if(root.userData.runs)main.push(['AMKA-kannattimia',root.userData.runs+' kpl']);
  if(n.kind==='tx')main.push(['Pienjännitelähtö',metric(lv.y)]);
  const head=am?(root.userData.runs?[['Kiinnitys','Kannatin'],...root.userData.rack.slice(0,root.userData.runs).map((p,i)=>['AMKA '+(i+1),metric(p.y)])]:[['AMKA','Ei asennettu']]):
    [['Rakenne',tower?'Kattoteline':armName[n.arm]],!tower&&n.arm!=='hook'&&['Orsimateriaali',n.arm==='wood'?'Puu':m.dark?'Teräs, tumma':'Teräs'],
-    armWidth&&['Orsipalkin leveys',mm(armWidth)],armPitch&&['Tappijako',mm(armPitch)],brief[3],
+    armWidth&&['Orren pituus',mm(armWidth)],armPitch&&['Tappijako',mm(armPitch)],brief[3],
     ['Liitosten korkeusero',mm(Math.max(...hv.map(a=>a.y))-Math.min(...hv.map(a=>a.y)))]];
  if(!am){
    const spans=hv.slice(1).map((p,i)=>mm(p.distanceTo(hv[i])));
    head.push(['Liitosväli L1–L2',spans[0]],['Liitosväli L2–L3',spans[1]]);
-   if(root.userData.branchHV)head.push(['Haaran korkeudet',root.userData.branchHV.map(p=>decimal(p.y)).join(' / ')+' m']);
+   if(root.userData.branchHV)root.userData.branchHV.forEach((p,i)=>head.push(['Haara L'+(i+1)+' · '+chainName(n,i),metric(p.y,3)]));
+   if(root.userData.backHV)head.push(['Jomppeja',root.userData.backHV.length+' kpl']);
+   if(n.arm==='hook'&&!tower)head.push(['Latvatappi','1 kpl'],['Eristinkoukkuja','2 kpl']);
  }
  if(n.arm==='kit'&&!am&&!tower){
-   const f=1+(m.spacing||0)/.6;
-   head.push(['Vaakaorsi',mm(1.3*f)],['Uloimpien tappien väli',mm(1.2*f)],['Keskimmäisen tapin korotus',mm(1+(m.offsets?.[1]||0)-(m.offsets?.[0]||0))]);
-   if(!m.spacing)head.push(['Vaakaprofiili','RHS 60 × 60 × 4 mm'],['Pystyprofiili','RHS 60 × 40 × 4 mm']);
+   const pins=root.userData.pinSeats;
+   if(pins)head.push(['Uloimpien tappien väli',mm(pins[2].x-pins[0].x)],
+     ['Tappien korkeusero L2–L1',mm(pins[1].y-pins[0].y)],['Tappien korkeusero L2–L3',mm(pins[1].y-pins[2].y)]);
  }
- let table='<h3>Rakenne</h3>'+specTable(main)+'<h3>'+(am?'Ripustus':'Orsi ja mitat')+'</h3>'+specTable(head);
+ let table='<p>'+structureNote(n)+'</p><h3>Rakenne</h3>'+specTable(main)+'<h3>'+(am?'Ripustus':n.arm==='hook'?'Koukut ja latvatappi':'Orsi ja mitat')+'</h3>'+specTable(head);
  if(!am){
    table+='<h3>Vaiheet · korkeus maasta</h3>'+specTable(hv.map((p,i)=>['L'+(i+1)+' · '+phaseName(n,i),metric(p.y,3)]));
    if([0,1,2].some(i=>phaseName(n,i)===insNames.tp))table+=specTable([['Tappieristimen korkeus','175 mm'],['Sidonta','Sivusidonta']]);
-   table+='<p>¹ Liitoskohtien vaakasuora väli orren suunnassa. Korkeuden nollataso on maanpinta pylvään keskellä.</p>';
+   if([0,1,2].some(i=>phaseName(n,i)==='SDI38'||n.arm==='branch'&&m.sdiChains?.[i])){
+     table+='<p>SDI38 on vetoholkilla varustettu posliininen tappieristin. Osanäyttelyn mitat kuvaavat pelimallia.</p>';
+     if(n.v===45||m.sdiChains?.some(Boolean)&&['branch','strain','suspension','cornerArm'].includes(n.arm))
+       table+='<p>SDI38 tässä kokoonpanossa on pelin vapaa sovitus.</p>';
+   }
+   table+='<p>¹ Johtimien kiinnityspisteiden vaakaväli pylvään etukuvassa. Korkeudet mitataan maanpinnasta pylvään keskeltä.</p>';
  }
  table+='<p>Mitat ovat tämän pelimallin mittoja. Rakennevalinnat ja sähköiset ominaisuudet on yksinkertaistettu peliä varten.</p>';
  return {brief:specTable(brief),table};
@@ -7032,7 +7215,7 @@ function openSheet(n){
  const root=lookup.get(n.id)===n?parts.get(n.id)?.root:null,model=root||makeVisual(n).root;
  const data=describeModel(n,model);
  const figure=n.v===.23?'':phaseDrawing(model.userData.hv);
- dialog(title(n),'<div class="sheetLayout"><div class="sheetVisual"><div class="sheetHero">'+portrait(n)+'<div>'+structureArt(n)+'</div><strong>'+volts(n.v)+'   /   '+(n.v===.23?'AMKA':n.tx==='tower'?'Tornimuuntamo':armName[n.arm])+'</strong></div>'+figure+'</div><div class="sheetText">'+data.table+'</div></div>');
+ dialog(title(n),'<div class="sheetLayout"><div class="sheetVisual"><div class="sheetHero">'+portrait(n)+'<div>'+structureArt(n)+'</div><strong>'+volts(n.v)+'   /   '+(n.v===.23?n.mods?.lampOnly?'Valaisinpylväs':'AMKA':n.tx==='tower'?'Tornimuuntamo':armName[n.arm])+'</strong></div>'+figure+'</div><div class="sheetText">'+data.table+'</div></div>');
  modal.classList.add('wide');
  if(!root)freeGroup(model);
 }
@@ -7098,24 +7281,24 @@ function paintPortrait(){
 // The showcase reads the same source buffers as the world. No simplified
 // models, scene weather, changes to shared materials or changes to a draft.
 const partCatalog=[
- ['sdi','SDI-38','Tappieristin ja pidike','SM_Pylvas_20kV.fbx'],
+ ['sdi','SDI38','Tappieristin · vetoholkki','SM_Pylvas_20kV.fbx'],
  ['tp','Turun Posliini','Tappieristin','posliinieristin_20kV.glb'],
- ['disc','Lasiketju','Vetoeristin · 2 lautasta','lasieristinketju.glb'],
+ ['disc','Vetoeristinketju','Lasi · 2 lautasta','lasieristinketju.glb'],
  ['stay','Haruseristin','Tuenta','haruseristin.glb'],
  ['arm','Kolmio-orsi','Teräsorsi ja tapit','kolmio_orsi_pylvas.glb'],
  ['elbow','Kulmaorsi','Teräsorsi','kulmaorsi.glb'],
- ['roller','Kulmarulla','Vekapyörä','kulmarulla.glb'],
+ ['roller','Vetopyöräkannatin','Kulmaorsi · vekapyörä','kulmarulla.glb'],
  ['lamp','SON 100 W','Suurpainenatriumvalaisin','katuvalaisin_tasolasi_100W_SON.glb']
 ];
 function selectedPart(n,tab='',phase=-1){
  const m=n?.mods||{},i=Math.max(0,phase);
  if(tab==='stay')return 'stay';
  if(tab==='light'||!tab&&m.lamp)return m.lamp?'lamp':null;
- if(tab!=='pins'){
+ if(tab!=='pins'&&n.tx!=='tower'&&n.v!==.23){
    if(n.arm==='kit')return 'arm';
    if(n.arm==='cornerArm')return 'elbow';
  }
- if(['strain','cornerArm','suspension'].includes(n.arm)){
+ if(n.tx!=='tower'&&n.v!==.23&&['strain','cornerArm','suspension'].includes(n.arm)){
    if(m.sdiChains?.[i])return 'sdi';
    return (m.strings?.[i]??m.chain)?'disc':null;
  }
@@ -7473,7 +7656,7 @@ function readSurvey(){
  if(wire){
    if(fixedSpan){
      const {e,sag,lowest,length,pairs}=fixedSpan;
-     html='<b>'+volts(e.v)+' · '+(e.v===.23?'AMKA':e.pas?'PAS':'Avojohto')+'</b>'+specTable([['Jänneväli',metric(e.length)],['Riippuma',metric(sag)],['Pienin maavara¹',metric(lowest.gap)],['Johdinpituus yhteensä',metric(length)],['Johtimia / nippuja',pairs.length]])+'<p>¹ Arvio pelin maastosta, 129 mittapistettä johdinta kohti.</p>';
+     html='<b>'+volts(e.v)+' · '+(e.v===.23?'AMKA':e.pas?'PAS':'Paljas avojohto')+'</b>'+specTable([['Jänneväli',metric(e.length)],['Riippuma',metric(sag)],['Pienin maavara¹',metric(lowest.gap)],['Johdinpituus yhteensä',metric(length)],['Johtimia / nippuja',pairs.length]])+'<p>¹ Arvio pelin maastosta, 129 mittapistettä johdinta kohti.</p>';
    }else html='<p>Napsauta johdinta mitataksesi jänteen riippuman ja pienimmän maavaran.</p>';
  }else{
    const data=surveyStats(points,area);
@@ -7986,43 +8169,43 @@ function renderStudio(){
  const choices=studioChoices;
  if(tab==='body'){
    if(st.n.kind==='pole'&&!am)html+='<h3>Käyttö</h3>'+choices('kind',{pole:'Pylväs',tx:'Muuntamo',switch:'Erotin'},n.kind);
-   if(n.kind==='pole')html+='<h3>Rakenne</h3>'+choices('pole',am?{wood:'Puu',pair:'H-pylväs',concrete:'Betoni'}:poleName,n.pole);
+   if(n.kind==='pole')html+='<h3>Rakenne</h3>'+choices('pole',am?{wood:'Puu',pair:'Portaalipylväs',concrete:'Betoni'}:poleName,n.pole);
    if(n.kind==='tx')html+='<h3>Muuntamo</h3>'+choices('tx',txName,n.tx);
-   if(wood&&!tower)html+='<h3>Puun pinta</h3>'+choices('wood',{stock:'Alkuperäinen',kelo:'Kelo',pine:'Kyllästetty',cu:'Tuore kupari'},m.wood||'stock')+choices('cap',{on:'Hattu',off:'Paljas pää'},m.cap===false?'off':'on');
+   if(wood&&!tower)html+='<h3>Puun pinta</h3>'+choices('wood',{stock:'Alkuperäinen',kelo:'Kelo',pine:'Kyllästetty',cu:'Kuparikyllästetty'},m.wood||'stock')+choices('cap',{on:'Hattu',off:'Paljas pää'},m.cap===false?'off':'on');
    if(!tower)html+=studioSlider('rise','Korkeuden muutos',Math.round((m.rise||0)*100),0,300,5,' cm');
    if(n.real&&n.real!=='transformer')html+='<h3>Versio</h3>'+choices('variant',{A:'A',B:'B',C:'C',D:'D'},n.variant);
    if(wood&&!tower&&!m.wood)html+=choices('finish',{normal:'Luonnollinen',aged:'Harmaa'},n.finish);
    if(n.kind!=='source')html+='<button class="plain full" id="relocate">Siirrä pylvästä kartalla</button>';
    html+=studioSlider('angle','Kierto',Math.round(((n.yaw*180/PI)%360+360)%360),0,360,1,'°');
  }else if(tab==='arm'){
-   const opts={steel:'Teräs',wood:'Puu',delta:'Leveä kolmio',double:'Kaksois',side:'Sivuorsi'};
-   if(single){if(n.pole==='wood')opts.kit='Kolmio-orsi 1 200';opts.cornerArm='Kulmaorsi';opts.strain='Kiristysorsi';if(n.v===20)Object.assign(opts,{vertical:'Pystyorsi',branch:'Haara',pas:'PAS'})}
-   if(n.kind==='pole'&&n.v===20&&['wood','a'].includes(n.pole))opts.hook='Koukut';
-   if(n.kind==='pole'&&n.v===45&&n.pole==='pair')opts.suspension='Riippueristimet';
-   html+='<h3>Orsityyppi</h3>'+choices('arm',opts,n.arm)+'<h3>Teräspinta</h3>'+choices('dark',{no:'Sinkitty',yes:'Tumma'},m.dark?'yes':'no');
+   const opts={steel:'Teräksinen taso-orsi',wood:'Puinen taso-orsi',delta:'Leveä kolmio-orsi',double:'Kaksoisorsi',side:'Sivuorsi'};
+   if(single){if(n.pole==='wood')opts.kit='Kolmio-orsi';opts.cornerArm='Kulmaorsi';opts.strain='Kiristysorsi';if(n.v===20)Object.assign(opts,{vertical:'Pystyjärjestys',branch:'Haaroitusorsi',pas:'PAS-kannatusorsi'})}
+   if(n.kind==='pole'&&n.v===20&&['wood','a'].includes(n.pole))opts.hook='Koukut ja latvatappi';
+   if(n.kind==='pole'&&n.v===45&&n.pole==='pair')opts.suspension='Riippueristinketjut';
+   html+='<h3>Orsi tai koukkurakenne</h3>'+choices('arm',opts,n.arm)+'<h3>Teräspinta</h3>'+choices('dark',{no:'Sinkitty',yes:'Tumma'},m.dark?'yes':'no');
    if(n.arm==='cornerArm')html+='<h3>Vetosuunta</h3>'+choices('pull',{left:'Vasemmalle',right:'Oikealle'},m.pull||'left');
    if(n.v===20){
      const surfaces=new Set(adj(n.id).filter(e=>e.v===20).map(e=>proposedPas(e)?'pas':'bare'));
-     html+='<h3>Johdin · liittyvät jänteet</h3>'+choices('coating',{bare:'Avojohto · Al',pas:'PAS · musta'},surfaces.size>1?'mixed':[...surfaces][0]||(isPas(n)?'pas':'bare'));
+     html+='<h3>Johdin · liittyvät jänteet</h3>'+choices('coating',{bare:'Paljas Al',pas:'PAS · päällystetty'},surfaces.size>1?'mixed':[...surfaces][0]||(isPas(n)?'pas':'bare'));
    }
-   if(['kit','delta','wood','steel','side','double'].includes(n.arm))html+=studioSlider('spacing','Vaihevälin muutos',Math.round((m.spacing||0)*100),-10,40,1,' cm');
+   if(['kit','delta','wood','steel','side','double'].includes(n.arm))html+=studioSlider('spacing','Tappijaon muutos',Math.round((m.spacing||0)*100),-10,40,1,' cm');
  }else if(tab==='pins'){
    html+='<h3>Tarkennus ja valinta</h3>'+choices('phase',{'-1':'Kaikki',0:'L1',1:'L2',2:'L3'},st.phase);
    if(chain){
      const values=[0,1,2].map(i=>m.sdiChains?.[i]?'sdi':(m.strings?.[i]??m.chain)?'glass':'old');
      const pick=st.phase>=0?values[st.phase]:new Set(values).size>1?'mixed':values[0];
-     html+='<h3>'+(n.arm==='branch'?'Haaran eristin':'Eristin')+'</h3>'+choices('chain',{old:'Vakio',glass:'Lasi Ø175',sdi:'SDI-38'},pick)+(pick==='glass'?studioSlider('discs','Lautasia',m.counts?.[st.phase]||m.discs||(n.v===45?3:2),2,5,1,' kpl'):'');
+     html+='<h3>'+(n.arm==='branch'?'Haaran vetoeristimet':n.arm==='suspension'?'Riippueristimet':'Vetoeristimet')+'</h3>'+choices('chain',{old:'Vakio',glass:'Lasi Ø175',sdi:'SDI38'},pick)+(pick==='glass'?studioSlider('discs','Lautasia',m.counts?.[st.phase]||m.discs||(n.v===45?3:2),2,5,1,' kpl'):'');
    }
    if(!['strain','cornerArm','suspension'].includes(n.arm)){
     const stock=n.real&&n.real!=='transformer';
-    const kinds={sdi:'SDI-38',tp:'Turun Posliini',white:'Valkoinen',glass:'Vihreä lasi',brown:'Ruskea'};
+    const kinds={sdi:'SDI38',tp:'Turun Posliini',white:'Valkoinen posliini',glass:'Vihreä lasi',brown:'Ruskea posliini'};
     if(stock)delete kinds.white;
     const pins=[0,1,2].map(i=>{const key=m.pins?.[i]||n.ins;return stock&&key==='white'?'sdi':key});
-    html+='<h3>Tappieristin</h3>'+choices('ins',kinds,st.phase<0?(new Set(pins).size>1?'mixed':pins[0]):pins[st.phase]);
+    html+='<h3>'+(n.arm==='branch'?'Runkolinjan tappieristimet':'Tappieristin')+'</h3>'+choices('ins',kinds,st.phase<0?(new Set(pins).size>1?'mixed':pins[0]):pins[st.phase]);
     html+='<p class="guide">Valitse vaihe kuvasta. Vedä merkkiä säätääksesi tapin korkeutta.</p>';
     html+=studioSlider('offset','Tapin korotus',Math.round((m.offsets?.[Math.max(0,st.phase)]||0)*1000),0,200,5,' mm');
     if(single&&st.phase<0)html+='<button class="plain full" id="toChain">Valitse kiristysorsi ja lasiketjut</button>';
-   }else html+='<p>Vaihda yksittäistä eristintä valitsemalla vaihe. SDI-38 on näissä asennoissa pelin vapaa sovitus.</p>';
+   }else html+='<p>Vaihda yksittäistä eristintä valitsemalla vaihe. SDI38 on tappieristin. Ketjun paikalla se on pelin vapaa sovitus.</p>';
  }else if(tab==='light'){
    html+='<h3>Suurpainenatrium · SON-T 100 W</h3>'+choices('lamp',{off:'Ei valoa',on:'Katuvalo'},m.lamp?'on':'off');
    if(m.lamp){
@@ -8107,13 +8290,22 @@ function modular(n){
 }
 function changePart(k,value){
  const st=studio,n=st.draft;
- if(k==='phase'){st.phase=+value;renderStudio();focusStudio('pins');return}
+ if(k==='phase'){flushStudio();st.phase=+value;renderStudio();focusStudio('pins');return}
+ // Selecting the active part must not replace an imported pole or clear
+ // custom supports, the pin spacing, or separately selected chain types.
+ if(['arm','pole','tx','kind','variant'].includes(k)&&n[k]===value)return;
+ if(k==='dark'&&!!n.mods?.dark===(value==='yes'))return;
+ if(k==='wood'&&(n.mods?.wood||'stock')===value)return;
+ if(k==='cap'&&(n.mods?.cap!==false)===(value==='on'))return;
  const originalPins=k==='ins'&&n.real&&n.real!=='transformer';
  if(originalPins){
    const same=i=>phaseName(n,i)===insNames[value];
    if(st.phase<0?[0,1,2].every(same):same(st.phase))return;
  }
- if(k==='variant'){n.variant=value;n.guy=variantGuy(n.real,value);n.stays=undefined}
+ if(k==='variant'){
+   n.variant=value;
+   if(!n.stays)n.guy=variantGuy(n.real,value);
+ }
  if(!originalPins&&!['variant','lamp','amka','finish','coating'].includes(k))modular(n);
  const m=n.mods??={};
  if(k==='lamp'){m.lamp=value==='on';if(!m.lamp)m.lampOnly=false}
@@ -8127,13 +8319,16 @@ function changePart(k,value){
  if(k==='cap')m.cap=value==='on';
  if(k==='pole'||k==='tx'){
    n[k]=value;
-   if(value==='tower'){n.stays=undefined;n.guy='none'}
+   if(value==='tower'){n.stays=undefined;n.guy='none';n.arm='steel'}
    if(!['wood','concrete'].includes(n.pole)&&['kit','cornerArm','strain','vertical','pas','branch'].includes(n.arm)||n.pole!=='wood'&&n.arm==='kit'||n.pole!=='pair'&&n.arm==='suspension'||!['a','wood'].includes(n.pole)&&n.arm==='hook')n.arm='steel';
    if(n.stays)n.stays=n.stays.map(a=>({...a,leg:paired(n)?a.leg||1:0}));
  }
  if(k==='pull')m.pull=value;
  if(k==='coating'){m.coating=value;st.coatingChanged=true}
- if(k==='arm'){n.arm=value;m.spacing=0;if(['strain','cornerArm','suspension'].includes(value)){m.chain=true;m.strings=undefined}}
+ if(k==='arm'){
+   n.arm=value;m.spacing=0;
+   if(['strain','cornerArm','suspension'].includes(value)&&m.chain===undefined&&!m.strings)m.chain=true;
+ }
  if(k==='ins'){
    if(st.phase<0){n.ins=value;m.pins=undefined}
    else m.pins=[0,1,2].map(i=>i===st.phase?value:m.pins?.[i]||n.ins);
@@ -8447,7 +8642,7 @@ function refreshPreview(){
  }else if(mode==='erase'){
    const hit=hitTest(mouse,true);hovered=hit.node;hoverWire=hit.edge;
    if(hit.node?.kind==='source')measure(mouse,'Kiinteä syöttöpiste');
-   else if(hit.node)measure(mouse,'Pura '+title(hit.node).toLowerCase()+' ja '+adj(hit.node.id).length+' johtoväliä',true);
+   else if(hit.node)measure(mouse,'Pura '+title(hit.node).toLowerCase()+' ja '+adj(hit.node.id).length+(adj(hit.node.id).length===1?' jänne':' jännettä'),true);
    else if(hit.edge)measure(mouse,'Pura johto  ·  '+metres(hit.edge.length),true);
  }else if(mode==='move'){
    workPoint=groundSnap(groundAt(mouse));

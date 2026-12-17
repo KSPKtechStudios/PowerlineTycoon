@@ -127,7 +127,7 @@ function readSurvey(){
  if(wire){
    if(fixedSpan){
      const {e,sag,lowest,length,pairs}=fixedSpan;
-     html='<b>'+volts(e.v)+' · '+(e.v===.23?'AMKA':e.pas?'PAS':'Avojohto')+'</b>'+specTable([['Jänneväli',metric(e.length)],['Riippuma',metric(sag)],['Pienin maavara¹',metric(lowest.gap)],['Johdinpituus yhteensä',metric(length)],['Johtimia / nippuja',pairs.length]])+'<p>¹ Arvio pelin maastosta, 129 mittapistettä johdinta kohti.</p>';
+     html='<b>'+volts(e.v)+' · '+(e.v===.23?'AMKA':e.pas?'PAS':'Paljas avojohto')+'</b>'+specTable([['Jänneväli',metric(e.length)],['Riippuma',metric(sag)],['Pienin maavara¹',metric(lowest.gap)],['Johdinpituus yhteensä',metric(length)],['Johtimia / nippuja',pairs.length]])+'<p>¹ Arvio pelin maastosta, 129 mittapistettä johdinta kohti.</p>';
    }else html='<p>Napsauta johdinta mitataksesi jänteen riippuman ja pienimmän maavaran.</p>';
  }else{
    const data=surveyStats(points,area);

@@ -1,24 +1,24 @@
 // The showcase reads the same source buffers as the world. No simplified
 // models, scene weather, changes to shared materials or changes to a draft.
 const partCatalog=[
- ['sdi','SDI-38','Tappieristin ja pidike','SM_Pylvas_20kV.fbx'],
+ ['sdi','SDI38','Tappieristin · vetoholkki','SM_Pylvas_20kV.fbx'],
  ['tp','Turun Posliini','Tappieristin','posliinieristin_20kV.glb'],
- ['disc','Lasiketju','Vetoeristin · 2 lautasta','lasieristinketju.glb'],
+ ['disc','Vetoeristinketju','Lasi · 2 lautasta','lasieristinketju.glb'],
  ['stay','Haruseristin','Tuenta','haruseristin.glb'],
  ['arm','Kolmio-orsi','Teräsorsi ja tapit','kolmio_orsi_pylvas.glb'],
  ['elbow','Kulmaorsi','Teräsorsi','kulmaorsi.glb'],
- ['roller','Kulmarulla','Vekapyörä','kulmarulla.glb'],
+ ['roller','Vetopyöräkannatin','Kulmaorsi · vekapyörä','kulmarulla.glb'],
  ['lamp','SON 100 W','Suurpainenatriumvalaisin','katuvalaisin_tasolasi_100W_SON.glb']
 ];
 function selectedPart(n,tab='',phase=-1){
  const m=n?.mods||{},i=Math.max(0,phase);
  if(tab==='stay')return 'stay';
  if(tab==='light'||!tab&&m.lamp)return m.lamp?'lamp':null;
- if(tab!=='pins'){
+ if(tab!=='pins'&&n.tx!=='tower'&&n.v!==.23){
    if(n.arm==='kit')return 'arm';
    if(n.arm==='cornerArm')return 'elbow';
  }
- if(['strain','cornerArm','suspension'].includes(n.arm)){
+ if(n.tx!=='tower'&&n.v!==.23&&['strain','cornerArm','suspension'].includes(n.arm)){
    if(m.sdiChains?.[i])return 'sdi';
    return (m.strings?.[i]??m.chain)?'disc':null;
  }

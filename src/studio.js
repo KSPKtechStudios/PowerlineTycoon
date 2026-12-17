@@ -246,43 +246,43 @@ function renderStudio(){
  const choices=studioChoices;
  if(tab==='body'){
    if(st.n.kind==='pole'&&!am)html+='<h3>Käyttö</h3>'+choices('kind',{pole:'Pylväs',tx:'Muuntamo',switch:'Erotin'},n.kind);
-   if(n.kind==='pole')html+='<h3>Rakenne</h3>'+choices('pole',am?{wood:'Puu',pair:'H-pylväs',concrete:'Betoni'}:poleName,n.pole);
+   if(n.kind==='pole')html+='<h3>Rakenne</h3>'+choices('pole',am?{wood:'Puu',pair:'Portaalipylväs',concrete:'Betoni'}:poleName,n.pole);
    if(n.kind==='tx')html+='<h3>Muuntamo</h3>'+choices('tx',txName,n.tx);
-   if(wood&&!tower)html+='<h3>Puun pinta</h3>'+choices('wood',{stock:'Alkuperäinen',kelo:'Kelo',pine:'Kyllästetty',cu:'Tuore kupari'},m.wood||'stock')+choices('cap',{on:'Hattu',off:'Paljas pää'},m.cap===false?'off':'on');
+   if(wood&&!tower)html+='<h3>Puun pinta</h3>'+choices('wood',{stock:'Alkuperäinen',kelo:'Kelo',pine:'Kyllästetty',cu:'Kuparikyllästetty'},m.wood||'stock')+choices('cap',{on:'Hattu',off:'Paljas pää'},m.cap===false?'off':'on');
    if(!tower)html+=studioSlider('rise','Korkeuden muutos',Math.round((m.rise||0)*100),0,300,5,' cm');
    if(n.real&&n.real!=='transformer')html+='<h3>Versio</h3>'+choices('variant',{A:'A',B:'B',C:'C',D:'D'},n.variant);
    if(wood&&!tower&&!m.wood)html+=choices('finish',{normal:'Luonnollinen',aged:'Harmaa'},n.finish);
    if(n.kind!=='source')html+='<button class="plain full" id="relocate">Siirrä pylvästä kartalla</button>';
    html+=studioSlider('angle','Kierto',Math.round(((n.yaw*180/PI)%360+360)%360),0,360,1,'°');
  }else if(tab==='arm'){
-   const opts={steel:'Teräs',wood:'Puu',delta:'Leveä kolmio',double:'Kaksois',side:'Sivuorsi'};
-   if(single){if(n.pole==='wood')opts.kit='Kolmio-orsi 1 200';opts.cornerArm='Kulmaorsi';opts.strain='Kiristysorsi';if(n.v===20)Object.assign(opts,{vertical:'Pystyorsi',branch:'Haara',pas:'PAS'})}
-   if(n.kind==='pole'&&n.v===20&&['wood','a'].includes(n.pole))opts.hook='Koukut';
-   if(n.kind==='pole'&&n.v===45&&n.pole==='pair')opts.suspension='Riippueristimet';
-   html+='<h3>Orsityyppi</h3>'+choices('arm',opts,n.arm)+'<h3>Teräspinta</h3>'+choices('dark',{no:'Sinkitty',yes:'Tumma'},m.dark?'yes':'no');
+   const opts={steel:'Teräksinen taso-orsi',wood:'Puinen taso-orsi',delta:'Leveä kolmio-orsi',double:'Kaksoisorsi',side:'Sivuorsi'};
+   if(single){if(n.pole==='wood')opts.kit='Kolmio-orsi';opts.cornerArm='Kulmaorsi';opts.strain='Kiristysorsi';if(n.v===20)Object.assign(opts,{vertical:'Pystyjärjestys',branch:'Haaroitusorsi',pas:'PAS-kannatusorsi'})}
+   if(n.kind==='pole'&&n.v===20&&['wood','a'].includes(n.pole))opts.hook='Koukut ja latvatappi';
+   if(n.kind==='pole'&&n.v===45&&n.pole==='pair')opts.suspension='Riippueristinketjut';
+   html+='<h3>Orsi tai koukkurakenne</h3>'+choices('arm',opts,n.arm)+'<h3>Teräspinta</h3>'+choices('dark',{no:'Sinkitty',yes:'Tumma'},m.dark?'yes':'no');
    if(n.arm==='cornerArm')html+='<h3>Vetosuunta</h3>'+choices('pull',{left:'Vasemmalle',right:'Oikealle'},m.pull||'left');
    if(n.v===20){
      const surfaces=new Set(adj(n.id).filter(e=>e.v===20).map(e=>proposedPas(e)?'pas':'bare'));
-     html+='<h3>Johdin · liittyvät jänteet</h3>'+choices('coating',{bare:'Avojohto · Al',pas:'PAS · musta'},surfaces.size>1?'mixed':[...surfaces][0]||(isPas(n)?'pas':'bare'));
+     html+='<h3>Johdin · liittyvät jänteet</h3>'+choices('coating',{bare:'Paljas Al',pas:'PAS · päällystetty'},surfaces.size>1?'mixed':[...surfaces][0]||(isPas(n)?'pas':'bare'));
    }
-   if(['kit','delta','wood','steel','side','double'].includes(n.arm))html+=studioSlider('spacing','Vaihevälin muutos',Math.round((m.spacing||0)*100),-10,40,1,' cm');
+   if(['kit','delta','wood','steel','side','double'].includes(n.arm))html+=studioSlider('spacing','Tappijaon muutos',Math.round((m.spacing||0)*100),-10,40,1,' cm');
  }else if(tab==='pins'){
    html+='<h3>Tarkennus ja valinta</h3>'+choices('phase',{'-1':'Kaikki',0:'L1',1:'L2',2:'L3'},st.phase);
    if(chain){
      const values=[0,1,2].map(i=>m.sdiChains?.[i]?'sdi':(m.strings?.[i]??m.chain)?'glass':'old');
      const pick=st.phase>=0?values[st.phase]:new Set(values).size>1?'mixed':values[0];
-     html+='<h3>'+(n.arm==='branch'?'Haaran eristin':'Eristin')+'</h3>'+choices('chain',{old:'Vakio',glass:'Lasi Ø175',sdi:'SDI-38'},pick)+(pick==='glass'?studioSlider('discs','Lautasia',m.counts?.[st.phase]||m.discs||(n.v===45?3:2),2,5,1,' kpl'):'');
+     html+='<h3>'+(n.arm==='branch'?'Haaran vetoeristimet':n.arm==='suspension'?'Riippueristimet':'Vetoeristimet')+'</h3>'+choices('chain',{old:'Vakio',glass:'Lasi Ø175',sdi:'SDI38'},pick)+(pick==='glass'?studioSlider('discs','Lautasia',m.counts?.[st.phase]||m.discs||(n.v===45?3:2),2,5,1,' kpl'):'');
    }
    if(!['strain','cornerArm','suspension'].includes(n.arm)){
     const stock=n.real&&n.real!=='transformer';
-    const kinds={sdi:'SDI-38',tp:'Turun Posliini',white:'Valkoinen',glass:'Vihreä lasi',brown:'Ruskea'};
+    const kinds={sdi:'SDI38',tp:'Turun Posliini',white:'Valkoinen posliini',glass:'Vihreä lasi',brown:'Ruskea posliini'};
     if(stock)delete kinds.white;
     const pins=[0,1,2].map(i=>{const key=m.pins?.[i]||n.ins;return stock&&key==='white'?'sdi':key});
-    html+='<h3>Tappieristin</h3>'+choices('ins',kinds,st.phase<0?(new Set(pins).size>1?'mixed':pins[0]):pins[st.phase]);
+    html+='<h3>'+(n.arm==='branch'?'Runkolinjan tappieristimet':'Tappieristin')+'</h3>'+choices('ins',kinds,st.phase<0?(new Set(pins).size>1?'mixed':pins[0]):pins[st.phase]);
     html+='<p class="guide">Valitse vaihe kuvasta. Vedä merkkiä säätääksesi tapin korkeutta.</p>';
     html+=studioSlider('offset','Tapin korotus',Math.round((m.offsets?.[Math.max(0,st.phase)]||0)*1000),0,200,5,' mm');
     if(single&&st.phase<0)html+='<button class="plain full" id="toChain">Valitse kiristysorsi ja lasiketjut</button>';
-   }else html+='<p>Vaihda yksittäistä eristintä valitsemalla vaihe. SDI-38 on näissä asennoissa pelin vapaa sovitus.</p>';
+   }else html+='<p>Vaihda yksittäistä eristintä valitsemalla vaihe. SDI38 on tappieristin. Ketjun paikalla se on pelin vapaa sovitus.</p>';
  }else if(tab==='light'){
    html+='<h3>Suurpainenatrium · SON-T 100 W</h3>'+choices('lamp',{off:'Ei valoa',on:'Katuvalo'},m.lamp?'on':'off');
    if(m.lamp){
@@ -367,13 +367,22 @@ function modular(n){
 }
 function changePart(k,value){
  const st=studio,n=st.draft;
- if(k==='phase'){st.phase=+value;renderStudio();focusStudio('pins');return}
+ if(k==='phase'){flushStudio();st.phase=+value;renderStudio();focusStudio('pins');return}
+ // Selecting the active part must not replace an imported pole or clear
+ // custom supports, the pin spacing, or separately selected chain types.
+ if(['arm','pole','tx','kind','variant'].includes(k)&&n[k]===value)return;
+ if(k==='dark'&&!!n.mods?.dark===(value==='yes'))return;
+ if(k==='wood'&&(n.mods?.wood||'stock')===value)return;
+ if(k==='cap'&&(n.mods?.cap!==false)===(value==='on'))return;
  const originalPins=k==='ins'&&n.real&&n.real!=='transformer';
  if(originalPins){
    const same=i=>phaseName(n,i)===insNames[value];
    if(st.phase<0?[0,1,2].every(same):same(st.phase))return;
  }
- if(k==='variant'){n.variant=value;n.guy=variantGuy(n.real,value);n.stays=undefined}
+ if(k==='variant'){
+   n.variant=value;
+   if(!n.stays)n.guy=variantGuy(n.real,value);
+ }
  if(!originalPins&&!['variant','lamp','amka','finish','coating'].includes(k))modular(n);
  const m=n.mods??={};
  if(k==='lamp'){m.lamp=value==='on';if(!m.lamp)m.lampOnly=false}
@@ -387,13 +396,16 @@ function changePart(k,value){
  if(k==='cap')m.cap=value==='on';
  if(k==='pole'||k==='tx'){
    n[k]=value;
-   if(value==='tower'){n.stays=undefined;n.guy='none'}
+   if(value==='tower'){n.stays=undefined;n.guy='none';n.arm='steel'}
    if(!['wood','concrete'].includes(n.pole)&&['kit','cornerArm','strain','vertical','pas','branch'].includes(n.arm)||n.pole!=='wood'&&n.arm==='kit'||n.pole!=='pair'&&n.arm==='suspension'||!['a','wood'].includes(n.pole)&&n.arm==='hook')n.arm='steel';
    if(n.stays)n.stays=n.stays.map(a=>({...a,leg:paired(n)?a.leg||1:0}));
  }
  if(k==='pull')m.pull=value;
  if(k==='coating'){m.coating=value;st.coatingChanged=true}
- if(k==='arm'){n.arm=value;m.spacing=0;if(['strain','cornerArm','suspension'].includes(value)){m.chain=true;m.strings=undefined}}
+ if(k==='arm'){
+   n.arm=value;m.spacing=0;
+   if(['strain','cornerArm','suspension'].includes(value)&&m.chain===undefined&&!m.strings)m.chain=true;
+ }
  if(k==='ins'){
    if(st.phase<0){n.ins=value;m.pins=undefined}
    else m.pins=[0,1,2].map(i=>i===st.phase?value:m.pins?.[i]||n.ins);

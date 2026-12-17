@@ -4,7 +4,7 @@ const streetLights=(()=>{
    const m=new T.MeshStandardMaterial({color,metalness,roughness,...extras});
    m.userData.fixed=true;return m;
  };
- const housing=mat(0x758087,.47,.42),reflector=mat(0xd5dfe6,.79,.18,{side:T.DoubleSide});
+ const housing=mat(0x758087,.47,.42,{side:T.DoubleSide}),reflector=mat(0xd5dfe6,.79,.18,{side:T.DoubleSide});
  const seal=mat(0x282929,.05,.79),arc=mat(0xfaf0d8,0,.25),lens=mat(0xdde8ee,.09,.13,{transparent:true,opacity:.27,depthWrite:false,side:T.DoubleSide});
  const metal=mat(0x8c9497,.54,.42),warm=new T.Color(0xff912e);
  const tube=new T.CylinderGeometry(1,1,1,16),ring=new T.CylinderGeometry(.145,.145,.075,24);

@@ -202,7 +202,7 @@ function batch(model){
    if(mat.isMeshStandardMaterial&&mat.onBeforeCompile===T.Material.prototype.onBeforeCompile)mat.onBeforeCompile=skyReflection;
    if(o.geometry.userData.fitting){
      // The detailed imported buffers are shared by all posts, including the preview.
-     const fine=new T.Mesh(o.geometry,o.material);
+     const fine=new T.Mesh(makeRealPole.forDisplay(o.geometry),o.material);
      if(o.material.onBeforeCompile===T.Material.prototype.onBeforeCompile)o.material.onBeforeCompile=skyReflection;
      fine.matrixAutoUpdate=false;fine.matrix.copy(o.matrixWorld);
      fine.userData.level=1;fine.receiveShadow=fine.castShadow=true;

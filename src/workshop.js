@@ -1,6 +1,5 @@
 // The catalogue renders the actual construction meshes, including the uploaded FBX set.
 const variantGuy=(real,v)=>real!=='corner'?'none':v==='B'||v==='C'?'single':'double';
-const variantNote=(real,v)=>real==='corner'?guyName[variantGuy(real,v)]:v==='B'?'Matala eristin':'Vakio-orsi';
 let depot=null,lastModel=0;
 // Frame the visible assembly, including offset arms and luminaire brackets.
 // Use the actual model vertices once per selection. Keep the 8 corners for
@@ -107,6 +106,40 @@ function saveAsDesign(){
  };
 }
 $('keepDesign').onclick=saveAsDesign;
+// Preserve searches from older versions and common field terminology.
+function foldTerm(s){
+ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+   .replace(/sdi[\s-]*38/g,'sdi38').replace(/(\d)[.,](\d)/g,'$1$2')
+   .replace(/[\s\-·/×]+/g,' ').trim();
+}
+function catalogTerms([label,desc,kind,style]){
+ const n={...standard,...style,kind:kind==='line'?'pole':kind},m=n.mods||{};
+ const terms=[label,desc,volts(n.v),timberName(n),m.lamp?'valaisin suurpainenatrium SON katuvalo':''];
+ if(n.kind==='tx')terms.push(txName[n.tx],'jakelumuuntamo muuntaja',n.tx==='pair'?'kaksipylväsmuuntamo muuntajapylväikkö':n.tx==='single'?'yksipylväsmuuntamo muuntajapylväs':'');
+ else terms.push(poleName[n.pole],n.pole==='pair'?'H-pylväs portaali':'');
+ if(n.v===.23){
+   if(!m.lampOnly)terms.push('AMKA riippukierrejohto 400 230 V');
+ }else{
+   if(n.tx!=='tower')terms.push(armName[n.arm],{
+     hook:'koukkulinja koukkuasennus eristinkoukku latvatappi',
+     cornerArm:'kulmapylväs kulmarulla vekapyörä vetopyöräkannatin',
+     branch:'haara haarapylväs jomppi',strain:'kiristyspylväs kiristyseristin jomppi',
+     vertical:'pystyorsi sivuorsi',kit:'kolmioorsi',suspension:'riippueristin'
+   }[n.arm]);
+   const strings=['strain','suspension','cornerArm','branch'].includes(n.arm)&&n.tx!=='tower';
+   if(!strings||n.arm==='branch')terms.push('tappieristin');
+   for(let i=0;i<3;i++){
+     terms.push(phaseName(n,i));
+     if(strings)terms.push(chainName(n,i));
+   }
+   if(terms.includes('SDI38'))terms.push('posliini vetoholkki tappieristin');
+   if(strings&&[0,1,2].some(i=>usesGlass(n,i)))terms.push('lasiketju lasieristin');
+   terms.push(isPas(n)?'PAS päällystetty avojohto':'paljas avojohto alumiini');
+ }
+ if(n.stays?.some(a=>a.type==='wire')||!n.stays&&n.guy!=='none')terms.push('harus harukset');
+ if(n.stays?.some(a=>a.type==='prop'))terms.push('tukipylväs tukipuu');
+ return foldTerm(terms.join(' '));
+}
 function catalog(){
  const mine=readDesigns(),presets=[...builtins,...mine.map(designLabel)],own=i=>i>=builtins.length;
  if(!presets[lastModel])lastModel=0;
@@ -130,7 +163,9 @@ function catalog(){
  try{favorites=new Set(JSON.parse(localStorage.getItem(savedKey)||'[]'))}catch{}
  const groups=['Kaikki','20 kV','45 kV','Muuntamot','0,4 kV','★','Omat'];
  // Preserve saved stars when the product description changes.
- const mark=i=>own(i)?'mine/'+presets[i][0]:presets[i][0]+' '+presets[i][1];
+ const mark=i=>own(i)?'mine/'+presets[i][0]:'preset/'+i;
+ const legacy=["Kulmaorsi Kulmarullat · lasiketjut","Valaisinpylväs 100 W · suurpainenatrium","Tievarsi 20 kV · katuvalo","Kaksi AMKA-johtoa 0,4 kV · katuvalo","Kolmio-orsi 1 200 Kelo · Turun Posliini","Kuparikyllästetty Kolmio · uusi mänty","Kyllästetty mänty Kolmio · lasi","Lasiketju 20 2 × Ø175 · kiristys","Lasiketju 45 3 × Ø175 · kiristys","Kannatuspylväs 20 kV · SDI-38","Kulmapylväs 20 kV · harukset","Jakelumuuntamo 20 kV · yksi pylväs","Haaroitusorsi Poikittainen haara","Kiristysorsi Kiristyseristimet","Pystyorsi Vaiheet allekkain","Riippueristimet 45 kV · H-pylväs","Puuorsi Puinen taso-orsi","Koukkuasennus Lasi · harmaa puu","A-pylväs Koukut · posliini","Taso-orsi Teräs · SDI-38","PAS-johto Päällystetty avojohto","Kaksoisorsi Kaksi ortta","Erotinpylväs Linjaerotin","Pylväsmuuntamo Kaksi pylvästä","Pylväsmuuntamo Paisuntasäiliö","Tornimuuntamo Tiili · peltikatto","AMKA Riippukierrejohto · 0,4 kV","Portaali 45 kV · runko"];
+ legacy.forEach((key,i)=>{if(favorites.delete(key))favorites.add(mark(i))});
  for(const [old,name] of [['Kannatuspylväs 20 kV · teräsorsi','Kannatuspylväs'],['Taso-orsi Teräs · 1 100 mm','Taso-orsi']]){
    const i=presets.findIndex(p=>p[0]===name);
    if(i>=0&&favorites.delete(old))favorites.add(mark(i));
@@ -146,11 +181,10 @@ function catalog(){
    favIcon();if(filter===5)list();
  };
  const matches=i=>filter===0||filter===1&&presets[i][2]!=='tx'&&[undefined,20].includes(presets[i][3].v)||filter===2&&presets[i][3].v===45||filter===3&&presets[i][2]==='tx'||filter===4&&presets[i][3].v===.23||filter===5&&favorites.has(mark(i))||filter===6&&own(i);
- const visible=i=>{
-   const [label,desc,kind,st]=presets[i],info=[label,desc,volts(st.v||20),kind==='tx'?txName[st.tx]:poleName[st.pole||'wood'],st.mods?.lampOnly?'Katuvalo':st.v===.23?'AMKA':armName[st.arm||'wood'],st.mods?.lamp?'valaisin suurpainenatrium':'',timberName(st),insNames[st.real==='corner'?'sdi':st.ins||'white']].join(' ').toLowerCase();
-   return matches(i)&&String($('catalogSearch').value||'').trim().toLowerCase().split(/\s+/).every(word=>info.includes(word));
- };
- $('catalogSearch').oninput=()=>list();
+ const indexTerms=presets.map(catalogTerms);
+ let query=[];
+ const visible=i=>matches(i)&&query.every(word=>indexTerms[i].includes(word));
+ $('catalogSearch').oninput=()=>{query=foldTerm($('catalogSearch').value).split(/\s+/).filter(Boolean);list()};
  const pivot=V();
  let previous=0,run=false,range=0,lastWidth=0,lastHeight=0;
  function render(){if(!run){run=true;requestAnimationFrame(paint)}}
@@ -166,7 +200,7 @@ function catalog(){
    const inset=h>360?48:h>228?38:29;
    const content=Math.max(.46,1-inset*2/h);
    const r=bounds?distance*fitModel(bounds,dir,eye.aspect/content,.88*content):distance;
-   const t=!range||reducedMotion()?1:1-Math.exp(-Math.min(.045,(now-previous)/1000)*12);
+   const t=!range||reducedMotion()?1:1-Math.exp(-clamp((now-previous)/1000,0,.045)*12);
    range=mix(range,r,t);pivot.lerp(center,t);previous=now;
    eye.position.copy(pivot).addScaledVector(dir,range);eye.lookAt(pivot);engine.render(stage,eye);
    if(spin||Math.abs(r-range)+pivot.distanceTo(center)>.001)render();
@@ -187,13 +221,13 @@ function catalog(){
    const adjustable=!own(index)&&['corner','straight'].includes(style.real);
    spec={...standard,...style,kind:kind==='line'?'pole':kind,id:3,x:0,z:0,variant,yaw:0};
    if(style.stays&&style.yaw){
-     const c=Math.cos(style.yaw),s=Math.sin(style.yaw);
-     spec.stays=style.stays.map(a=>({...a,dx:a.dx*c-a.dz*s,dz:a.dx*s+a.dz*c}));
+     spec.stays=turnedStays(style.stays,-style.yaw);
    }
    if(adjustable)spec.guy=variantGuy(spec.real,variant);
    if(depot.root)freeGroup(depot.root);
    favIcon();$('lampZoom').hidden=!spec.mods?.lamp;
-   $('detail').textContent=spec.v===.23?'Lähikuva':'Orsi';
+   $('detail').textContent=spec.v===.23||spec.arm==='hook'?'Lähikuva':'Orsi';
+   $('detail').hidden=spec.tx==='tower';
    engine.shadowMap.needsUpdate=true;
    depot.root=makeVisual(spec,spec.v===.23&&!spec.mods?.lampOnly?spec.mods?.amka||1:0).root;depot.root.position.set(0,0,0);stage.add(depot.root);
    $('modelName').textContent=label;
@@ -209,6 +243,8 @@ function catalog(){
    for(const b of $$('[data-model]'))b.classList.toggle('active',+b.dataset.model===index);
    for(const b of $$('[data-variant]'))b.classList.toggle('sel',b.dataset.variant===variant);
    range=0;resetCamera(zoomed);
+   // Present a real frame before thumbnail jobs can occupy the first RAF.
+   if(!lastWidth)paint(performance.now());
  }
  function list(){
    $('rackFilters').innerHTML=groups.map((label,i)=>'<button data-group="'+i+'" class="'+(i===filter?'active':'')+'">'+label+'</button>').join('');
@@ -231,7 +267,7 @@ function catalog(){
    catch{$('forgetCheck').textContent='Poistaminen epäonnistui.';return}
    favorites.delete(mark(chosenIndex));
    try{localStorage.setItem(savedKey,JSON.stringify([...favorites]))}catch{}
-   mine.splice(i,1);presets.splice(chosenIndex,1);
+   mine.splice(i,1);presets.splice(chosenIndex,1);indexTerms.splice(chosenIndex,1);
    chosenIndex=lastModel=mine.length?builtins.length+Math.min(i,mine.length-1):0;variant='A';
    list();
  };

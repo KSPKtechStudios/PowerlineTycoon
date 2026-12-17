@@ -9,10 +9,9 @@ const makeRealPole=(()=>{
     for(let i=0;i<dst.length;i++)dst[i]=raw.charCodeAt(2*i)|(raw.charCodeAt(2*i+1)<<8);
     return dst;
   }
-  // Some legacy FBX pieces were open cylinders. Follow each separate
-  // horizontal boundary ring (the three insulators share a mesh). Only fill
-  // existing open ends, with flat normals and no lip above the source rim.
-  function sealRims(geo){
+  // Follow each boundary ring separately. No overhang or new outline.
+  // Limit wood and ceramics to level rims, and metal to small end faces.
+  function sealRims(geo,smallEnds=false){
     const attrs=geo.attributes,idx=Array.from(geo.index.array),pos=Array.from(attrs.position.array);
     const normal=Array.from(attrs.normal.array),uv=attrs.uv&&Array.from(attrs.uv.array);
     const canonical=new Map(),edges=new Map(),ids=[];
@@ -21,31 +20,67 @@ const makeRealPole=(()=>{
       if(!canonical.has(k))canonical.set(k,i/3);
       ids.push(canonical.get(k));
     }
+    // Several tube ends can share vertices after 16-bit packing.
+    // Count directed edges rather than losing all but one outgoing edge.
     function edge(a,b){
       if(a===b)return;
-      if(!edges.delete(b+','+a))edges.set(a+','+b,[a,b]);
+      const inverse=edges.get(b+','+a);
+      if(inverse){
+        if(!--inverse.count)edges.delete(b+','+a);
+      }else{
+        const key=a+','+b,entry=edges.get(key)||{a,b,count:0};
+        entry.count++;edges.set(key,entry);
+      }
     }
     for(let i=0;i<idx.length;i+=3){
       const a=ids[idx[i]],b=ids[idx[i+1]],c=ids[idx[i+2]];
       edge(a,b);edge(b,c);edge(c,a);
     }
-    const next=new Map(edges.values());
+    const next=new Map();
+    for(const {a,b,count} of edges.values()){
+      if(!next.has(a))next.set(a,[]);
+      for(let j=0;j<count;j++)next.get(a).push(b);
+    }
     while(next.size){
       const first=next.keys().next().value,ring=[];
       let a=first;
-      do{ring.push(a);const b=next.get(a);next.delete(a);a=b}while(next.has(a));
+      do{
+        ring.push(a);
+        const outs=next.get(a);
+        let index=0;
+        if(outs.length>1&&ring.length>1){
+          // Continue around the rim, not across the mouth of a crossing tube.
+          const prev=V().fromArray(pos,3*ring[ring.length-2]);
+          const pivot=V().fromArray(pos,3*a);
+          const unit=prev.sub(pivot).normalize();
+          let best=Infinity;
+          for(let j=0;j<outs.length;j++){
+            const to=V().fromArray(pos,3*outs[j]).sub(pivot).normalize();
+            const score=outs[j]===first?-1:Math.abs(to.dot(unit));
+            if(score<best){best=score;index=j}
+          }
+        }
+        const b=outs.splice(index,1)[0];if(!outs.length)next.delete(a);
+        a=b;
+      }while(a!==first&&next.has(a));
       const y=pos[first*3+1];
-      if(a!==first||ring.length<3||ring.some(k=>pos[k*3+1]!==y))continue;
-      let area=0,ox=0,oz=0;
-      for(let j=0;j<ring.length;j++){
-        const i=ring[j]*3,b=ring[(j+1)%ring.length]*3;
-        ox+=pos[i];oz+=pos[i+2];area+=pos[i]*pos[b+2]-pos[b]*pos[i+2];
-      }
-      ox/=ring.length;oz/=ring.length;
-      const base=pos.length/3,ny=area>0?1:-1;
+      if(a!==first||ring.length<3)continue;
+      if(!smallEnds&&ring.some(k=>pos[k*3+1]!==y))continue;
+      // FBX cables may end on oblique planes. Only cap small, planar,
+      // convex end rings, never gaps between separate components.
+      const points=ring.map(k=>V().fromArray(pos,3*k));
+      const centre=points.reduce((c,p)=>c.add(p),V()).multiplyScalar(1/ring.length);
+      const n=V(),radius=Math.max(...points.map(p=>p.distanceTo(centre)));
+      const rel=points.map(p=>p.clone().sub(centre));
+      for(let i=0;i<rel.length;i++)n.add(V().crossVectors(rel[(i+1)%rel.length],rel[i]));
+      if(n.lengthSq()<1e-16)continue;
+      n.normalize();
+      if(smallEnds&&(radius>.055||rel.some((v,i)=>Math.abs(n.dot(v))>.00125||
+         V().crossVectors(rel[(i+1)%rel.length],v).dot(n)<-1e-9)))continue;
+      const base=pos.length/3;
       for(const i of ring){
-        pos.push(pos[3*i],y,pos[3*i+2]);normal.push(0,ny,0);
-        if(uv)uv.push(.5+(pos[3*i]-ox)*2,.5+(pos[3*i+2]-oz)*2);
+        pos.push(pos[3*i],pos[3*i+1],pos[3*i+2]);normal.push(n.x,n.y,n.z);
+        if(uv)uv.push(.5+(pos[3*i]-centre.x)*2,.5+(pos[3*i+2]-centre.z)*2);
       }
       for(let j=1;j<ring.length-1;j++)idx.push(base,base+j+1,base+j);
     }
@@ -89,13 +124,14 @@ const makeRealPole=(()=>{
   // objects on stock poles keep their original, complete index buffers.
   const displayMeshes=new WeakMap(),singles=new Map();
   function forDisplay(geo){
-    if(geo.name!=='Eristin_Valk')return geo;
+    const smallEnds=['Vaijeri','Sinkitty','Kupari'].includes(geo.name)||geo.userData.fitting==='ring';
+    if(geo.name!=='Eristin_Valk'&&!smallEnds)return geo;
     if(!displayMeshes.has(geo)){
       const opaque=geo.clone();
       // Only the two flat end loops of the FBX bell are open. Draw the
       // existing rims as faces in the render buffer, never edit the asset.
-      sealRims(opaque);
-      displayMeshes.set(geo,opaque);
+      sealRims(opaque,smallEnds);
+      displayMeshes.set(geo,opaque.index.count===geo.index.count?geo:opaque);
     }
     return displayMeshes.get(geo);
   }

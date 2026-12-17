@@ -294,7 +294,7 @@ function refreshPreview(){
  }else if(mode==='erase'){
    const hit=hitTest(mouse,true);hovered=hit.node;hoverWire=hit.edge;
    if(hit.node?.kind==='source')measure(mouse,'Kiinteä syöttöpiste');
-   else if(hit.node)measure(mouse,'Pura '+title(hit.node).toLowerCase()+' ja '+adj(hit.node.id).length+' johtoväliä',true);
+   else if(hit.node)measure(mouse,'Pura '+title(hit.node).toLowerCase()+' ja '+adj(hit.node.id).length+(adj(hit.node.id).length===1?' jänne':' jännettä'),true);
    else if(hit.edge)measure(mouse,'Pura johto  ·  '+metres(hit.edge.length),true);
  }else if(mode==='move'){
    workPoint=groundSnap(groundAt(mouse));
