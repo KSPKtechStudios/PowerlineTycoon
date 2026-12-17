@@ -637,6 +637,105 @@ html,body,#hud,#modal{font-family:var(--tech);letter-spacing:0;font-variant-nume
 @media(max-width:730px){#reportMain{grid-template-columns:1fr}#reportMain section+section{padding-left:0;border-left:0}}
 @media(max-height:700px){#buildInfo .placeNote{display:none}#buildInfo #cableChoice button{height:28px}#hud #editor{padding-top:8px}}
 @media(max-width:580px){#hud #finance #cashButton{display:none}}
+/* Parts photography bay */
+#partAccess{margin-left:auto;background:#283440;color:var(--ink);height:32px}
+#inspectPart{margin:8px 0 0;height:35px;color:#c5dbee;background:#202b36;font-size:13px}
+#partViewer{padding:0;margin:auto;width:min(1320px,96vw);height:min(870px,94dvh);max-width:98vw;max-height:98dvh;overflow:hidden;border:1px solid #525d68;border-radius:4px;background:#0e131a;color:var(--ink);font:14px/1.35 var(--tech);box-shadow:0 12px 48px #02050895}
+#partViewer[open]{display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,21vw,290px);grid-template-rows:52px minmax(0,1fr) 36px}
+#partViewer::backdrop{background:#06090ed1;backdrop-filter:blur(8px)}
+#partViewer header,#partViewer footer{display:flex;align-items:center;gap:14px;grid-column:1/-1;padding:0 16px}
+#partViewer header{border-bottom:1px solid #35404b}
+#partViewer h2,#partName{margin:0;font:550 20px/1.1 var(--tech);letter-spacing:-.02em}
+#partMark{color:var(--accent);display:flex}
+#partMark svg,#inspectPart svg,#partAccess svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round}
+#partCount{color:#b4bfcb;margin-left:auto;font:14px var(--mono)}
+#partViewer footer{justify-content:space-between;font:12px var(--mono);letter-spacing:.02em;border-top:1px solid var(--line);color:#bfccd9}
+#partViewer footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#partStage{position:relative;min-width:0;min-height:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#3b4c5c,#202934 60%,#121921)}
+#partViewer.pale #partStage{color:#182330;background:radial-gradient(ellipse at 48% 45%,#f1f5f8,#aab8c3)}
+#partStage:before,#partStage:after{position:absolute;content:"";pointer-events:none;inset:0;opacity:.34}
+#partStage:before{background:linear-gradient(90deg,#91b0cd28 1px,transparent 1px),linear-gradient(#91b0cd28 1px,transparent 1px);background-size:46px 46px;mask-image:radial-gradient(ellipse,transparent 28%,#000)}
+#partStage:after{inset:16px;background:repeating-linear-gradient(#b3cada 0 1px,transparent 1px 9px) left center/5px 100% no-repeat,repeating-linear-gradient(#b3cada 0 1px,transparent 1px 9px) right center/5px 100% no-repeat}
+#partCanvas{position:absolute;inset:52px 25px 63px}
+#partCanvas canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#partCanvas canvas:active{cursor:grabbing}
+#partCaption{pointer-events:none;position:absolute;left:34px;top:24px;z-index:2}
+#partType{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--accent)}
+.pale #partType{color:#304454}
+#partCaption h3{margin:4px 0;font-size:clamp(23px,2.4vw,36px);color:inherit;text-transform:none;letter-spacing:-.035em}
+#partViewTools{position:absolute;right:32px;top:22px;display:flex;background:#111720db;padding:3px;border:1px solid #ffffff1a;border-radius:3px;color:#eef3f8}
+#partViewTools button{font-size:12px;padding:7px 10px;font-weight:500}
+#partViewTools button:hover{background:#3a4653}
+#partMeasure{position:absolute;inset:auto 0 16px;display:flex;gap:1px;justify-content:center;pointer-events:none}
+#partMeasure span{padding:3px clamp(14px,2.7vw,44px);display:grid;gap:3px;text-align:center;letter-spacing:.07em;text-transform:uppercase;font:11px var(--tech)}
+#partMeasure span+span{border-left:1px solid #abb7c849}
+#partMeasure b{font:500 17px var(--mono);letter-spacing:0;text-transform:none}
+#partViewer aside{display:flex;flex-direction:column;justify-content:space-between;background:#121923;overflow:auto;min-width:0;min-height:0;border-left:1px solid var(--line)}
+#partPicks{padding:12px}
+#partPicks button{width:100%;justify-content:start;padding:0 12px;height:clamp(34px,5.6vh,51px);font-size:14px;font-weight:500;gap:14px;color:#ced8e2;border-bottom:1px solid #ffffff0f;border-radius:0}
+#partPicks small{font:12px var(--mono);opacity:.72}
+#partPicks button:hover,#partActions button:hover,#inspectPart:hover{background:#2c3742}
+#partPicks button[aria-pressed=true],#partActions button[aria-pressed=true]{color:var(--accent);background:#f7b54312;box-shadow:inset 2px 0 var(--accent)}
+#partSettings{display:grid;gap:10px;padding:12px 16px 16px;border-top:1px solid var(--line);background:#10151d}
+#partSettings label{font-size:13px;color:var(--fg);display:flex;justify-content:space-between}
+#partSettings output{color:var(--accent);font-family:var(--mono)}
+#partActions{display:flex;gap:5px;margin-bottom:4px}
+#partActions button{background:var(--lift);height:32px;flex:auto;font-weight:500;font-size:12px}
+#partSave{height:39px}
+@media(max-width:980px){
+ #partCaption{top:15px;left:27px}
+ #partCanvas{inset:86px 10px 60px}
+ #partViewTools{top:66px;left:26px;right:auto}
+ #partViewTools button{padding:4px 6px}
+ #partMeasure span{padding:0 9px}
+ #partMeasure b{font-size:14px}
+}
+@media(max-width:710px){
+ #partViewer[open]{grid-template-columns:1fr;grid-template-rows:43px minmax(180px,1fr) auto 29px}
+ #partViewer aside{display:block;border:0}
+ #partPicks{display:flex;overflow-x:auto;padding:3px}
+ #partPicks button{flex:none;width:auto;height:32px;font-size:13px;gap:6px;padding:0 10px}
+ #partSettings{grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:7px 11px}
+ #partActions{margin:0}
+ #partSettings #partLighting{grid-column:1/-1;width:100%;height:16px;margin:0}
+ #partSettings label{display:none}
+ #partSettings #partSave{grid-row:1;grid-column:2;height:32px;font-size:12px}
+ #partViewer footer span:last-child{display:none}
+ #partTitle{font-size:16px}#partCount{font-size:11px}
+ #partAccess{font-size:12px;padding:4px 8px}#partAccess svg{display:none}
+}
+@media(max-height:500px){
+ #partViewer[open]{grid-template-columns:minmax(0,1fr) 191px;grid-template-rows:34px minmax(0,1fr) 24px}
+ #partViewer aside{overflow:auto;display:block}
+ #partPicks{display:block}#partPicks button{width:100%}
+ #partName{font-size:19px}#partCaption h3{font-size:18px}
+ #partType,#partViewer footer span:last-child{display:none}
+ #partViewTools{top:45px}#partCanvas{inset:68px 8px 39px}
+ #partMeasure{bottom:4px}#partMeasure span{font-size:10px}
+ #partSettings{display:flex;flex-direction:column;align-items:stretch}
+}
+#keepDesign{margin-left:auto;color:var(--blue);font:500 12px var(--tech);padding:6px 9px;border:1px solid var(--line);border-radius:2px}
+#keepDesign:hover{background:#ffffff10;color:#fff}
+#designForm{display:grid;gap:12px}
+#designForm input{display:block;width:100%;height:42px;padding:8px 10px}
+#designForm p{margin:0}
+#designIssue{color:#ffb49a}
+#designIssue:empty{display:none}
+#forgetModel:hover,#forgetYes{color:#ffac98}
+#forgetCheck{display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap;padding:9px 0;font-size:13px}
+#forgetCheck button{background:#ffffff0d;padding:5px 10px}
+#studioBody .choices:has([data-part="phase"]){grid-template-columns:repeat(4,minmax(0,1fr))}
+#studioBody .choices [data-part=phase]{padding:6px 2px;min-height:34px}
+#studioBody .choices [data-value="-1"]{grid-column:1;grid-row:1}
+#studioBody .sample .modelShot{display:grid;place-items:center}
+.developing{width:18px;height:18px;border:2px solid #41505c55;border-top-color:#243748;border-radius:50%;animation:partWait .78s linear infinite}
+@keyframes partWait{to{transform:rotate(360deg)}}
+#rackFilters button:last-child{font-size:12px;color:var(--fg);flex:1}
+#rackFilters button:nth-child(6){color:var(--accent);font-size:15px;flex:.62}
+#rackFilters button{padding-inline:3px}
+@media(min-width:981px) and (max-width:1120px){#rackFilters{gap:1px;padding-inline:5px}#rackFilters button{font-size:11px}}
+@media(max-width:980px){#rackFilters{grid-template-columns:repeat(4,minmax(0,1fr))}#rackFilters button:nth-child(4){grid-column:1/3;grid-row:2}#rackFilters button:nth-child(6){grid-column:4;grid-row:1}}
+@media(max-width:660px){#rackFilters{display:flex;overflow-x:auto;gap:2px}#rackFilters button:nth-child(4),#rackFilters button:last-child{font-size:10px}#rackFilters button{min-width:max-content}#keepDesign{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Opening title. The backdrop is the running 3D scene, offset to the right. */
@@ -1007,7 +1106,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <button id="coords" title="Siirry koordinaatteihin (J)"></button>
  </div>
  <aside id="studio" hidden>
-   <div class="row spread"><span class="kicker" id="studioNo"></span><button class="ic" id="studioExit" data-icon="close" title="Sulje (Esc)"></button></div>
+   <div class="row spread"><span class="kicker" id="studioNo"></span><button id="keepDesign" title="Tallenna luonnos näyttelyyn">Tallenna malli</button><button class="ic" id="studioExit" data-icon="close" title="Sulje (Esc)"></button></div>
    <h2 id="studioHeading"></h2>
    <div id="studioTabs"></div><div id="studioBody"></div>
    <div id="studioFoot"></div>
@@ -1020,6 +1119,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <div id="toast" role="status"></div><div id="measure" hidden></div>
 </div>
 <button id="hiddenTip" hidden>Valikot · Tab</button><dialog id="modal"></dialog>
+<dialog id="partViewer" aria-labelledby="partTitle">
+ <header><span id="partMark"></span><h2 id="partTitle">Osanäyttely</h2><span id="partCount"></span><button id="leavePart" class="ic" aria-label="Sulje osanäyttely" title="Sulje (Esc)"></button></header>
+ <section id="partStage">
+   <div id="partCaption"><span id="partType"></span><h3 id="partName"></h3></div>
+   <div id="partCanvas"></div>
+   <div id="partViewTools">
+     <button id="partFace">Edestä</button><button id="partSide">Sivulta</button><button id="partTop">Ylhäältä</button><button id="partReset" title="Palauta kuvakulma (Home)">Palauta</button>
+   </div>
+   <div id="partMeasure"></div>
+ </section>
+ <aside>
+   <div id="partPicks" aria-label="Valitse osa"></div>
+   <div id="partSettings">
+    <div id="partActions"><button id="partSpin">Kierto</button><button id="partTone">Vaalea tausta</button></div>
+    <label for="partLighting">Valon suunta <output id="partDegrees"></output></label>
+    <input id="partLighting" type="range" min="-180" max="180" step="1" value="-42">
+    <button id="partSave" class="primary full">Tallenna kuva</button>
+   </div>
+ </aside>
+ <footer><span id="partSource"></span><span>Vedä ja kierrä · Oikealla siirrät · Rullalla zoomaat</span></footer>
+</dialog>
 <div id="boot"><div><svg viewBox="0 0 160 60"><path d="M8 11Q46 20 80 11T152 10 M80 56V7M61 15H99M65 15L80 32L95 15 M65 15V10M95 15V10 M72 56H88"/></svg><b>LINJAMAA</b><p id="load">Luodaan maastoa…</p><div id="loading" class="loading"></div></div></div>
 <script>
 function fail(e){
@@ -2029,32 +2149,6 @@ const REAL_DATA={"pieces":[["Pylvas_Puu","PQIznwAA/39sAAAAAACA/wUCM58H/1JzbAB3yC
 
 // The supplied FBX uses Z-up metres. The prepacked arrays use the game's
 // Y-up frame. Geometry is shared until the renderer batches a whole pole.
-// Closed surface of revolution based on the profile of Eristin_Valk.
-// All skirts share their seams. Caps and the recessed seat share rim vertices.
-const sdi38=(()=>{
- const g=new THREE.BufferGeometry(),p=[0,0,0],idx=[],steps=48;
- const profile=[[80,0],[88,0],[91,7],[81,21],[59,58],[60,63],[100,69],[104,74],[101,79],[66,96],[63,110],[108,117],[111,123],[108,131],[60,166],[54,184],[57,195],[48,204],[44,208],[44,215],[52,218],[55,229],[54,248],[49,259],[37,271],[29,276],[24,275],[19,269],[16,265],[11,260],[6,258]];
- for(const [r,h] of profile)for(let i=0;i<steps;i++){
-   const a=2*Math.PI*i/steps;
-   const x=r*Math.sin(a);
-   // The top saddle runs parallel to the span. Keep a solid bed below it.
-   const depth=1-Math.min(1,x*x/540);
-   const y=h-Math.max(0,h-184)*depth*(40/74);
-   p.push(x*.001,y*.001,r*.001*Math.cos(a));
- }
- const end=p.length/3;p.push(0,.218,0);
- for(let i=0;i<steps;i++){
-   const j=(i+1)%steps;
-   idx.push(0,1+j,1+i);
-   for(let k=1;k<profile.length;k++){
-     const a=1+(k-1)*steps+i,b=1+(k-1)*steps+j;
-     idx.push(a,b,a+steps,b,b+steps,a+steps);
-   }
-   idx.push(end,end-steps+i,end-steps+j);
- }
- g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
- g.setIndex(idx);g.computeVertexNormals();g.name='SDI-38';return g;
-})();
 const makeRealPole=(()=>{
   const meshes=new Map(),finishes=new Map(),woods=new Map();
   let maps=null,rod=null,block=null;
@@ -2134,9 +2228,70 @@ const makeRealPole=(()=>{
     geo.setAttribute('position',new T.BufferAttribute(pos,3));
     geo.setAttribute('normal',new T.BufferAttribute(norm,3));
     if(wood)geo.setAttribute('uv',new T.BufferAttribute(uv,2));
-    if(wood||name==='Eristin_Valk'||name==='Hattu')sealRims(geo);
+    geo.name=name;
+    if(wood||name==='Hattu')sealRims(geo);
     meshes.set(key,geo);
     return geo;
+  }
+  // A single FBX object holds three porcelain bodies and a separate object
+  // holds their clips. Reuse those faces, including all split normals. The
+  // objects on stock poles keep their original, complete index buffers.
+  const displayMeshes=new WeakMap(),singles=new Map();
+  function forDisplay(geo){
+    if(geo.name!=='Eristin_Valk')return geo;
+    if(!displayMeshes.has(geo)){
+      const opaque=geo.clone();
+      // Only the two flat end loops of the FBX bell are open. Draw the
+      // existing rims as faces in the render buffer, never edit the asset.
+      sealRims(opaque);
+      displayMeshes.set(geo,opaque);
+    }
+    return displayMeshes.get(geo);
+  }
+  function section(id,contacts,i){
+    const key=id+':'+i;
+    if(singles.has(key))return singles.get(key);
+    const all=geometry(id),pos=all.attributes.position,norm=all.attributes.normal;
+    const min=i?(contacts[i-1][0]+contacts[i][0])/2:-Infinity;
+    const max=i<2?(contacts[i][0]+contacts[i+1][0])/2:Infinity;
+    const out=new T.BufferGeometry(),indices=[],vertices=[],normals=[],map=new Map();
+    for(let k=0;k<all.index.count;k+=3){
+      const x=pos.getX(all.index.getX(k));
+      if(x<min||x>=max)continue;
+      for(let j=k;j<k+3;j++){
+        const a=all.index.getX(j);
+        if(!map.has(a)){
+          map.set(a,map.size);
+          vertices.push(pos.getX(a),pos.getY(a),pos.getZ(a));
+          normals.push(norm.getX(a),norm.getY(a),norm.getZ(a));
+        }
+        indices.push(map.get(a));
+      }
+    }
+    out.name=all.name;
+    out.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    out.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+    out.setIndex(indices);out.computeBoundingBox();
+    singles.set(key,out);return out;
+  }
+  function unit(source=REAL_DATA.straight.A,i=1){
+    const part=name=>section(source.body.find(id=>REAL_DATA.pieces[id][0]===name),source.contacts,i);
+    const insulator=part('Eristin_Valk'),clip=part('Pidike');
+    const contact=V(...source.contacts[i]),base=contact.clone();
+    base.y=insulator.boundingBox.min.y;
+    return {insulator,clip,base,contact};
+  }
+  function mountSDI(root,seat,rotation,ins='sdi',part=unit()){
+    const {insulator,clip,base,contact}=part;
+    for(const g of [insulator,clip]){
+      const item=new T.Mesh(g,material(g.name,{ins}));
+      if(rotation)item.quaternion.copy(rotation);
+      item.position.copy(seat).sub(base.clone().applyQuaternion(item.quaternion));
+      root.add(item);
+    }
+    const p=contact.clone().sub(base);
+    if(rotation)p.applyQuaternion(rotation);
+    return p.add(seat);
   }
   function woodSurface(finish){
     const key=finish==='aged'?'aged':'treated';
@@ -2176,7 +2331,9 @@ const makeRealPole=(()=>{
     if(!finishes.has(name)){
       const [color,roughness,metalness]=palette[name]||palette.Metalli;
       const m=new T.MeshStandardMaterial({color,roughness,metalness});
-      if(['white','glass','brown'].includes(name))m.side=T.DoubleSide;
+      if(['white','glass','brown'].includes(name)){
+        m.side=T.DoubleSide;m.shadowSide=T.BackSide;m.userData.fixed=true;
+      }
       m.name=name;
       finishes.set(name,m);
     }
@@ -2209,16 +2366,11 @@ const makeRealPole=(()=>{
     const source=tx?REAL_DATA.transformer.A:REAL_DATA[corner?'corner':'straight'][variant];
     const grain=(Math.abs(n.id||0)%4)*4+'ABCD'.indexOf(variant);
     root.name=tx?'20 kV · Pylväsmuuntamo':corner?'20 kV · Kulmapylväs '+variant:'20 kV · Kannatuspylväs '+variant;
+    const individual=!tx&&(n.mods?.pins||n.ins==='tp');
     const append=(ids,transform)=>{
       for(const id of ids){
         const name=REAL_DATA.pieces[id][0];
-        if(name==='Eristin_Valk'){
-          for(const [x,y,z] of source.contacts){
-            const unit=new T.Mesh(sdi38,material(name,n));
-            unit.position.set(x,y-.23341,z);root.add(unit);
-          }
-          continue;
-        }
+        if(individual&&(name==='Eristin_Valk'||name==='Pidike'))continue;
         const mesh=new T.Mesh(geometry(id,grain),material(name,n));
         if(name==='Pylvas_Puu'||!tx&&ids===source.body&&name==='Sinkitty'){
           if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
@@ -2248,12 +2400,22 @@ const makeRealPole=(()=>{
       }
     }
     root.userData.hv=source.contacts.map(p=>V(...p));
+    if(individual)root.userData.hv=source.contacts.map((xyz,i)=>{
+      const part=unit(source,i),ins=n.mods?.pins?.[i]||n.ins;
+      if(ins!=='tp')return mountSDI(root,part.base,null,ins,part);
+      const seat=part.base.clone();seat.y+=.093;
+      fitting(root,'tp',fitting.tp,seat.x,seat.y,seat.z);
+      return seat.add(V(seat.x<0?-.051:.051,.03,0));
+    });
     if(!tx)root.userData.armPitch=source.contacts[1][0]-source.contacts[0][0];
     root.userData.rack=[0,1,2].map(i=>i<(n.runs||0)?cableSocket(root,tx,i):V(.35,(tx?4.85:7.07)-.49*i,tx?-.108:.108));
     root.userData.lv=root.userData.rack[0];
     return root;
   }
   realPole.woodSurface=woodSurface;
+  realPole.forDisplay=forDisplay;
+  realPole.mountSDI=mountSDI;
+  realPole.unit=unit;
   return realPole;
 })();
 function isOriginalStay(n,a){
@@ -2563,8 +2725,7 @@ const makePole = (() => {
         offset+=mods.offsets?.[phase]||0;
         if(ins==='sdi'){
           if(!kit)cyl(iron,x,y+offset*.5,z,.012,offset+.014,14);
-          mesh(sdi38,ceramic,x,y+offset,z);
-          return V(x,y+offset+.23341,z);
+          return makeRealPole.mountSDI(root,V(x,y+offset,z));
         }
         if(ins==='tp'){
           // Anchor the unmodified porcelain to the GLB stud, then put the
@@ -2808,9 +2969,7 @@ const makePole = (() => {
       const point=t=>origin.clone().addScaledVector(direction,t);
       const lateral=V(0,0,1).applyQuaternion(rotation);
       if(mods.sdiChains?.[phase]){
-        const body=mesh(sdi38,ceramic,origin.x,origin.y,origin.z);
-        body.quaternion.copy(rotation);
-        return point(.232);
+        return makeRealPole.mountSDI(root,origin,rotation);
       }
       if(mods.strings?.[phase]??mods.chain){
         const body=new T.Group();root.add(body);body.position.copy(origin);
@@ -4317,7 +4476,8 @@ function batch(model){
      return;
    }
    if(!sets.has(mat))sets.set(mat,[]);
-   sets.get(mat).push(o);
+   const geometry=makeRealPole.forDisplay(o.geometry);
+   sets.get(mat).push(geometry===o.geometry?o:{geometry,matrixWorld:o.matrixWorld,material:o.material});
  });
  for(const group of [sets,far])for(const [mat,parts] of group){
    let vc=0,ic=0;
@@ -4467,7 +4627,7 @@ const streetLights=(()=>{
      light.intensity=165*power;
    });
  }
- return {mount,tick,pool};
+ return {mount,tick,pool,materials:{housing,reflector,seal,lens,arc}};
 })();
 
 // Traffic lives in world coordinates. Reconstruct the visible part of each
@@ -4996,9 +5156,29 @@ const cableMat=new T.MeshStandardMaterial({color:0xcbd1d7,roughness:.31,metalnes
 const amkaMat=new T.MeshStandardMaterial({color:0x242729,roughness:.78});
 const strandMat=new T.MeshStandardMaterial({color:0x45484b,roughness:.63});
 const ghostMat=new T.MeshBasicMaterial({color:0xffd048,transparent:true,opacity:.66,depthWrite:false}),errorMat=new T.MeshBasicMaterial({color:0xfb5334,transparent:true,opacity:.7,depthWrite:false});
+// A gently twisted highlight follows the local tube circumference. The
+// conductor distance is in metres, independent of span length. Fade the
+// grooves before they alias into noise on the map or in oblique shots.
+function aluminiumStrands(shader){
+ const vary='varying vec2 vConductor;\n';
+ shader.vertexShader='attribute float strandMetres;\n'+vary+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\n vConductor=vec2(strandMetres,uv.y);');
+ shader.fragmentShader=vary+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   float pitchStrand=vConductor.y*12.0-vConductor.x*39.0;
+   float coverage=(1.-smoothstep(.15,.55,fwidth(pitchStrand)))*(1.-smoothstep(3.,10.,vViewPosition.z));
+   vec3 tangentStrand=dFdx(vViewPosition)*dFdy(vConductor.x)-dFdy(vViewPosition)*dFdx(vConductor.x);
+   tangentStrand*=inversesqrt(max(1.e-20,dot(tangentStrand,tangentStrand)));
+   float groove=cos(6.2831853*pitchStrand);
+   diffuseColor.rgb*=1.-coverage*.24*pow(.5-.5*groove,4.);
+   normal=normalize(normal+.29*coverage*sin(6.2831853*pitchStrand)*tangentStrand);
+ `);
+}
 function makeReadable(mat){
+ mat.customProgramCacheKey=()=>mat===cableMat?'silver-strands':'covered-wire';
  mat.onBeforeCompile=shader=>{
    skyReflection(shader);
+   if(mat===cableMat)aluminiumStrands(shader);
    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     float dep = -(modelViewMatrix * vec4(position,1.)).z;
     transformed += normal * min(0.25, max(0.,dep-9.)*.00066);`);
@@ -5065,7 +5245,13 @@ function wireMesh(a,b,v,pas=false,runs=1){
  const group=new T.Group();
  function add(path,radius,mat,faces=6){
    const curve=new T.CatmullRomCurve3(path);
-   const mesh=new T.Mesh(new T.TubeGeometry(curve,path.length-1,radius,faces,false),mat);group.add(mesh);
+   const tube=new T.TubeGeometry(curve,path.length-1,radius,faces,false);
+   if(mat===cableMat){
+     const u=tube.attributes.uv,length=curve.getLength(),distance=new Float32Array(u.count);
+     for(let i=0;i<distance.length;i++)distance[i]=u.getX(i)*length;
+     tube.setAttribute('strandMetres',new T.BufferAttribute(distance,1));
+   }
+   group.add(new T.Mesh(tube,mat));
  }
  for(const [u,w] of spansBetween(a,b,v,runs)){
    if(v===.23){
@@ -6198,6 +6384,7 @@ function ledger(){
 $('cashButton').onclick=ledger;
 function help(){
  dialog('Rakentajan ohje',
+ '<p><b>Osanäyttely (X)</b> avaa alkuperäiset osat. Vaihda osaa nuolinäppäimillä tai käännä osaa hiirellä. Kuvan voi tallentaa ilman valikoita.</p>'+
  '<p><b>Verkkoraportti (Y)</b> näyttää urakat, tulot ja eri johtimien pituudet. Avaa se myös napsauttamalla kassaa.</p>'+
  '<p><b>Aloita näyttelystä (B).</b> Merkitse suosikkisi tähdellä. Valitse Vedä linjaa tai Sijoita pylväs. Shift pohjassa voit sijoittaa monta pylvästä peräkkäin.</p>'+
  '<p><b>Pylväspaja</b> kokoaa rakenteen, tuet, AMKA-johdot ja katuvalon. Valitse pylväs ja paina U. Katuvalo syttyy yöllä, kun vaihdat valaistusta K-näppäimellä.</p>'+
@@ -6533,24 +6720,77 @@ function makeDepot(){
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.014;
  return {engine,stage,eye,root:null};
 }
+// Designs belong to the browser, independent of world seed or save slot.
+// Keep a copy of the draft, never network ids, balances, neighbours or positions.
+const libraryKey='linjamaa.designs.1';
+const builtins=presets;
+function readDesigns(){
+ try{
+   const data=JSON.parse(localStorage.getItem(libraryKey)||'[]');
+   if(!Array.isArray(data))return [];
+   return data.filter(d=>d&&typeof d.name==='string'&&d.name.length<=42&&
+     ['line','tx','switch','pole'].includes(d.kind)&&[20,45,.23].includes(d.style?.v)&&
+     Object.hasOwn(armName,d.style.arm)&&Object.hasOwn(poleName,d.style.pole));
+ }catch{return []}
+}
+function designLabel(row){
+ const st=row.style;
+ const type=row.kind==='tx'?txName[st.tx]:st.mods?.lampOnly?'Katuvalo':st.v===.23?'AMKA':armName[st.arm];
+ return [row.name,volts(st.v)+' · '+type,row.kind,st];
+}
+const escapeLabel=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function saveAsDesign(){
+ if(!studio||studio.photo||studio.draft.kind==='source')return;
+ flushStudio();
+ const n=studio.draft;
+ const style=copyDraft({...copyStyle(n),stays:n.stays});
+ const kind=n.kind==='pole'&&!n.mods?.lampOnly?'line':n.kind;
+ const count=studio.newRuns||rackSize(n);
+ if(count)style.mods={...style.mods,amka:count};
+ dialog('Tallenna oma malli',
+   '<form id="designForm"><label for="designName">Mallin nimi</label><input id="designName" type="text" placeholder="Esim. Kylätien kulma" maxlength="42" autocomplete="off" required>'+
+   '<p>Osat, vaihekohtaiset asetukset ja tuet tallentuvat tähän selaimeen. Löydät mallin näyttelyn Omat-välilehdeltä myös muissa maailmoissa.</p>'+
+   '<div id="designIssue" role="status"></div><button class="primary full" type="submit">Tallenna näyttelyyn</button></form>');
+ $('designName').focus();
+ $('designForm').onsubmit=e=>{
+   e.preventDefault();
+   const name=$('designName').value.trim(),list=readDesigns();
+   if(!name||name.length>42){$('designIssue').textContent='Anna mallille nimi.';return}
+   if(list.some(x=>x.name.toLowerCase()===name.toLowerCase())){
+     $('designIssue').textContent='Nimi on jo käytössä. Valitse toinen nimi.';return;
+   }
+   list.push({name,kind,style});
+   try{localStorage.setItem(libraryKey,JSON.stringify(list))}
+   catch{$('designIssue').textContent='Selain ei voinut tallentaa mallia.';return}
+   lastModel=builtins.length+list.length-1;
+   modal.close();toast('Malli tallennettu · Näyttely → Omat');
+ };
+}
+$('keepDesign').onclick=saveAsDesign;
 function catalog(){
+ const mine=readDesigns(),presets=[...builtins,...mine.map(designLabel)],own=i=>i>=builtins.length;
+ if(!presets[lastModel])lastModel=0;
  dialog('Pylväsnäyttely','<div id="bench"><div id="rack"><input id="catalogSearch" type="search" aria-label="Hae rakenteita" placeholder="Hae mallia tai osaa…"><div id="rackFilters"></div><div id="rackList"></div></div>'+
  '<div id="technical"><div id="rotor"><div id="viewport"></div><div class="drawingNo" id="drawingNo"></div><div id="zoomSet"><button id="whole">Koko malli</button><button id="detail">Orsi</button><button id="lampZoom">Valaisin</button></div><div id="showAngles"><button id="face">Edestä</button><button id="sideCam">Sivulta</button><button id="overCam">Ylhäältä</button><button id="spinCam">Kierto</button></div><div class="rotateNote">Vedä ja zoomaa rullalla</div></div>'+
- '<div id="order"><div class="row spread"><button id="fav" title="Lisää suosikkeihin" aria-label="Suosikki"></button><strong class="grow" id="modelName"></strong><strong id="modelPrice"></strong></div><div id="modelInfo"></div><details id="modelSpecs"><summary>Tekniset tiedot</summary><div id="modelData"></div></details>'+
+ '<div id="order"><div class="row spread"><button id="fav" title="Lisää suosikkeihin" aria-label="Suosikki"></button><strong class="grow" id="modelName"></strong><strong id="modelPrice"></strong><button id="forgetModel" class="ic" title="Poista oma malli" aria-label="Poista oma malli" hidden>'+icon('trash')+'</button></div><div id="forgetCheck" hidden><span>Poistetaanko malli näyttelystä?</span><button id="forgetCancel">Peru</button><button id="forgetYes">Poista</button></div><div id="modelInfo"></div><details id="modelSpecs"><summary>Tekniset tiedot</summary><div id="modelData"></div></details>'+
  '<div class="row" id="varRow"><span>Versio</span><div class="switch" id="variants"></div></div>'+
  '<div class="row"><button id="unitPick" class="plain grow">Sijoita pylväs</button><button class="primary grow" id="choose"></button></div></div></div></div>');
  modal.classList.add('workshop');
+ $('dismiss').insertAdjacentHTML('beforebegin','<button id="partAccess" class="plain">'+icon('catalog')+' Tutki osia</button>');
+ if($('partAccess'))$('partAccess').onclick=()=>{setSpin(false);openParts(selectedPart(spec))};
  if(!depot)depot=makeDepot();
+ depot.release?.();
  const {engine,stage,eye}=depot,canvas=engine.domElement;
  $('viewport').appendChild(canvas);
  let chosenIndex=lastModel,variant=cfg.variant||'A',zoomed=true,yaw=.44,pitch=.12,distance=1,drag=null,filter=0,spec,center=V();
+ if(own(chosenIndex)){filter=6;variant=presets[chosenIndex][3].variant||'A'}
  let spin=false,alive=true,bounds=null;
  const savedKey='linjamaa.favourites';
  let favorites=new Set();
  try{favorites=new Set(JSON.parse(localStorage.getItem(savedKey)||'[]'))}catch{}
- const groups=['Kaikki','20 kV','45 kV','Muuntamot','0,4 kV','★'];
+ const groups=['Kaikki','20 kV','45 kV','Muuntamot','0,4 kV','★','Omat'];
  // Preserve saved stars when the product description changes.
- const mark=i=>presets[i][0]+' '+presets[i][1];
+ const mark=i=>own(i)?'mine/'+presets[i][0]:presets[i][0]+' '+presets[i][1];
  for(const [old,name] of [['Kannatuspylväs 20 kV · teräsorsi','Kannatuspylväs'],['Taso-orsi Teräs · 1 100 mm','Taso-orsi']]){
    const i=presets.findIndex(p=>p[0]===name);
    if(i>=0&&favorites.delete(old))favorites.add(mark(i));
@@ -6565,7 +6805,7 @@ function catalog(){
    try{localStorage.setItem(savedKey,JSON.stringify([...favorites]))}catch{}
    favIcon();if(filter===5)list();
  };
- const matches=i=>filter===0||filter===1&&presets[i][2]!=='tx'&&[undefined,20].includes(presets[i][3].v)||filter===2&&presets[i][3].v===45||filter===3&&presets[i][2]==='tx'||filter===4&&presets[i][3].v===.23||filter===5&&favorites.has(mark(i));
+ const matches=i=>filter===0||filter===1&&presets[i][2]!=='tx'&&[undefined,20].includes(presets[i][3].v)||filter===2&&presets[i][3].v===45||filter===3&&presets[i][2]==='tx'||filter===4&&presets[i][3].v===.23||filter===5&&favorites.has(mark(i))||filter===6&&own(i);
  const visible=i=>{
    const [label,desc,kind,st]=presets[i],info=[label,desc,volts(st.v||20),kind==='tx'?txName[st.tx]:poleName[st.pole||'wood'],st.mods?.lampOnly?'Katuvalo':st.v===.23?'AMKA':armName[st.arm||'wood'],st.mods?.lamp?'valaisin suurpainenatrium':'',timberName(st),insNames[st.real==='corner'?'sdi':st.ins||'white']].join(' ').toLowerCase();
    return matches(i)&&String($('catalogSearch').value||'').trim().toLowerCase().split(/\s+/).every(word=>info.includes(word));
@@ -6601,9 +6841,15 @@ function catalog(){
  function display(index,resetVariant=true){
    chosenIndex=lastModel=index;$('technical').hidden=false;
    const [label,desc,kind,style]=presets[index];
-   if(resetVariant)variant='A';
-   const adjustable=['corner','straight'].includes(style.real);
-   spec={...standard,...style,kind:kind==='line'?'pole':kind,id:3,x:0,z:0,variant};
+   if(resetVariant||own(index))variant=style.variant||'A';
+   $('forgetModel').hidden=!own(index);
+   $('forgetCheck').hidden=true;
+   const adjustable=!own(index)&&['corner','straight'].includes(style.real);
+   spec={...standard,...style,kind:kind==='line'?'pole':kind,id:3,x:0,z:0,variant,yaw:0};
+   if(style.stays&&style.yaw){
+     const c=Math.cos(style.yaw),s=Math.sin(style.yaw);
+     spec.stays=style.stays.map(a=>({...a,dx:a.dx*c-a.dz*s,dz:a.dx*s+a.dz*c}));
+   }
    if(adjustable)spec.guy=variantGuy(spec.real,variant);
    if(depot.root)freeGroup(depot.root);
    favIcon();$('lampZoom').hidden=!spec.mods?.lamp;
@@ -6627,14 +6873,28 @@ function catalog(){
  function list(){
    $('rackFilters').innerHTML=groups.map((label,i)=>'<button data-group="'+i+'" class="'+(i===filter?'active':'')+'">'+label+'</button>').join('');
    for(const b of $$('[data-group]'))b.onclick=()=>{filter=+b.dataset.group;list()};
-   $('rackList').innerHTML=presets.map(([a,b,kind,st],i)=>visible(i)?'<button data-model="'+i+'"><span class="code">'+String(i+1).padStart(2,'0')+'</span><span class="silhouette">'+portrait({...standard,...st,kind:kind==='line'?'pole':kind})+'</span><span><b>'+a+'</b><small>'+b+'</small></span><i>›</i></button>':'').join('');
+   $('rackList').innerHTML=presets.map(([a,b,kind,st],i)=>visible(i)?'<button data-model="'+i+'"><span class="code">'+String(i+1).padStart(2,'0')+'</span><span class="silhouette">'+portrait({...standard,...st,kind:kind==='line'?'pole':kind})+'</span><span><b>'+escapeLabel(a)+'</b><small>'+escapeLabel(b)+'</small></span><i>›</i></button>':'').join('');
    for(const b of $$('[data-model]')){b.onclick=()=>display(+b.dataset.model);b.ondblclick=()=>apply(presets[+b.dataset.model][2])}
    $('rackList').scrollTop=0;
    const first=presets.findIndex((v,i)=>visible(i));
-   if(first<0){$('rackList').innerHTML='<p class="noResults">Ei osumia. Kokeile toista hakusanaa tai valitse Kaikki.</p>';$('technical').hidden=true;return}
+   if(first<0){$('rackList').innerHTML='<p class="noResults">'+(filter===6&&!mine.length?'Tallenna oma rakenne pylväspajan painikkeella Tallenna malli.':'Ei osumia. Kokeile toista hakusanaa tai valitse Kaikki.')+'</p>';$('technical').hidden=true;return}
    if(!visible(chosenIndex)){chosenIndex=first;variant='A'}
    display(chosenIndex,false);
  }
+ $('forgetModel').onclick=()=>{$('forgetCheck').hidden=false};
+ $('forgetCancel').onclick=()=>{$('forgetCheck').hidden=true};
+ $('forgetYes').onclick=()=>{
+   if(!own(chosenIndex))return;
+   const i=chosenIndex-builtins.length;
+   const next=readDesigns().filter(d=>d.name!==mine[i].name);
+   try{localStorage.setItem(libraryKey,JSON.stringify(next))}
+   catch{$('forgetCheck').textContent='Poistaminen epäonnistui.';return}
+   favorites.delete(mark(chosenIndex));
+   try{localStorage.setItem(savedKey,JSON.stringify([...favorites]))}catch{}
+   mine.splice(i,1);presets.splice(chosenIndex,1);
+   chosenIndex=lastModel=mine.length?builtins.length+Math.min(i,mine.length-1):0;variant='A';
+   list();
+ };
  function apply(kind){
    const [label,,,style]=presets[chosenIndex];
    const opts={...standard,span:cfg.span,manual:cfg.manual,chain:cfg.chain,...style,variant,guy:spec.guy};
@@ -6668,7 +6928,15 @@ function catalog(){
    $('rackList').querySelector('.active')?.scrollIntoView({block:'nearest'});
  };
  modal.addEventListener('keydown',navigate);
- modal.addEventListener('close',()=>{alive=false;spin=false;obs.disconnect();modal.removeEventListener('keydown',navigate);freeGroup(depot.root);depot.root=null},{once:true});
+ // A close event from a previous dialog can arrive after this one opened.
+ const onClose=()=>{if(!modal.open)depot.release?.()};
+ depot.release=()=>{
+   alive=false;spin=false;obs.disconnect();
+   modal.removeEventListener('keydown',navigate);modal.removeEventListener('close',onClose);
+   if(depot.root)freeGroup(depot.root);
+   depot.root=null;depot.release=null;
+ };
+ modal.addEventListener('close',onClose);
  list();const active=$('rackList').querySelector('.active');active?.scrollIntoView({block:'nearest'});
  setTimeout(render,350);
 }
@@ -6693,8 +6961,9 @@ function phaseName(n,i){
    const count=m.counts?.[i]||m.discs||(n.v===45?3:2);
    return (m.strings?.[i]??m.chain)?count+' × Ø175 mm · lasi':n.arm==='suspension'?'Riippueristin':'Kiristyseristin';
  }
- if(n.real&&n.real!=='transformer'&&(!n.ins||n.ins==='white'))return 'SDI-38';
- return insNames[m.pins?.[i]||n.ins]||'Posliini';
+ const pin=m.pins?.[i]||n.ins;
+ if(n.real&&n.real!=='transformer'&&(!pin||pin==='white'))return 'SDI-38';
+ return insNames[pin]||'Posliini';
 }
 function describeModel(n,root){
  const {hv,lv,armPitch,armWidth,footToTop}=root.userData,m=n.mods||{},am=n.v===.23,tower=n.tx==='tower';
@@ -6781,7 +7050,7 @@ function portrait(spec,detail='head'){
  if(!photoJobs.has(key))photoJobs.set(key,{n,detail,ids:[]});
  photoJobs.get(key).ids.push(id);
  if(!busyPhoto){busyPhoto=true;requestAnimationFrame(paintPortrait)}
- return '<span class="modelShot" id="'+id+'">'+structureArt(n,true)+'</span>';
+ return '<span class="modelShot" id="'+id+'">'+(detail==='pin'?'<span class="developing" aria-label="Ladataan lähikuvaa"></span>':structureArt(n,true))+'</span>';
 }
 function paintPortrait(){
  busyPhoto=false;
@@ -6790,7 +7059,7 @@ function paintPortrait(){
    const els=job.ids.map($).filter(Boolean);
    if(!els.length)continue;
    // Draw a studio photograph of the actual mesh once per configuration.
-   let root;
+   let root,isolated;
    try{
      if(!pictureStage){
        pictureStage=makeDepot();
@@ -6799,21 +7068,280 @@ function paintPortrait(){
        pictureStage.stage.children.find(o=>o.isGridHelper||o.isLineSegments)?.removeFromParent();
      }
      const {stage,engine,eye}=pictureStage,n=job.n;
-     root=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?n.mods?.amka||1:0).root;root.position.set(0,0,0);stage.add(root);
-     const bounds=modelFrame(root,n,job.detail);
+     if(job.detail==='pin'&&['tp','sdi'].includes(n.ins)){
+       isolated=partModel(n.ins,{value:-.55});
+       root=isolated.root;stage.add(root);
+     }else{
+       root=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?n.mods?.amka||1:0).root;root.position.set(0,0,0);stage.add(root);
+     }
+     const bounds=isolated?null:modelFrame(root,n,job.detail);
      const angle=job.detail==='pin'?.77:n.mods?.lamp?.62:n.arm==='branch'||n.arm==='strain'?.68:.33;
      const axis=V(Math.sin(angle),job.detail==='full'||job.detail==='pin'?.14:-.14,Math.cos(angle)).normalize();
      eye.aspect=1.25;eye.updateProjectionMatrix();
-     eye.position.copy(bounds.center).addScaledVector(axis,fitModel(bounds,axis,eye.aspect));eye.lookAt(bounds.center);
+     if(isolated){
+       const {x,y,z}=isolated.size;
+       eye.position.copy(axis).multiplyScalar(Math.max(y*2.08,Math.hypot(x,z)*1.69));eye.lookAt(0,0,0);
+     }else{
+       eye.position.copy(bounds.center).addScaledVector(axis,fitModel(bounds,axis,eye.aspect));eye.lookAt(bounds.center);
+     }
      engine.shadowMap.needsUpdate=true;engine.render(stage,eye);
      const src=engine.domElement.toDataURL('image/png');
      pictureCache.set(key,src);if(pictureCache.size>100)pictureCache.delete(pictureCache.keys().next().value);
      for(const el of els)el.innerHTML='<img alt="" src="'+src+'">';
    }catch(e){console.warn('Esikatselu',e)}
-   finally{freeGroup(root)}
+   finally{if(isolated)isolated.dispose();else freeGroup(root)}
    if(photoJobs.size){busyPhoto=true;requestAnimationFrame(paintPortrait)}
    break;
  }
+}
+
+// The showcase reads the same source buffers as the world. No simplified
+// models, scene weather, changes to shared materials or changes to a draft.
+const partCatalog=[
+ ['sdi','SDI-38','Tappieristin ja pidike','SM_Pylvas_20kV.fbx'],
+ ['tp','Turun Posliini','Tappieristin','posliinieristin_20kV.glb'],
+ ['disc','Lasiketju','Vetoeristin · 2 lautasta','lasieristinketju.glb'],
+ ['stay','Haruseristin','Tuenta','haruseristin.glb'],
+ ['arm','Kolmio-orsi','Teräsorsi ja tapit','kolmio_orsi_pylvas.glb'],
+ ['elbow','Kulmaorsi','Teräsorsi','kulmaorsi.glb'],
+ ['roller','Kulmarulla','Vekapyörä','kulmarulla.glb'],
+ ['lamp','SON 100 W','Suurpainenatriumvalaisin','katuvalaisin_tasolasi_100W_SON.glb']
+];
+function selectedPart(n,tab='',phase=-1){
+ const m=n?.mods||{},i=Math.max(0,phase);
+ if(tab==='stay')return 'stay';
+ if(tab==='light'||!tab&&m.lamp)return m.lamp?'lamp':null;
+ if(tab!=='pins'){
+   if(n.arm==='kit')return 'arm';
+   if(n.arm==='cornerArm')return 'elbow';
+ }
+ if(['strain','cornerArm','suspension'].includes(n.arm)){
+   if(m.sdiChains?.[i])return 'sdi';
+   return (m.strings?.[i]??m.chain)?'disc':null;
+ }
+ if(tab==='arm'||n.v===.23)return null;
+ const pin=m.pins?.[i]||n.ins;
+ if(pin==='tp')return 'tp';
+ return pin==='sdi'||n.real&&n.real!=='transformer'&&pin==='white'?'sdi':null;
+}
+// Strip lights reflected in the glaze and metal. The diffuse light has its
+// own rig; both rotate with the light control, independent of world time.
+function stripLighting(shader,angle){
+ shader.uniforms.stripAngle=angle;
+ shader.fragmentShader='uniform float stripAngle;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`
+   #include <lights_fragment_end>
+   vec3 rStudio=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
+   float cr=cos(stripAngle),sr=sin(stripAngle);
+   rStudio.xz=mat2(cr,-sr,sr,cr)*rStudio.xz;
+   float spread=material.roughness*material.roughness;
+   float keyPanel=1.-smoothstep(.10,.145+spread,abs(rStudio.x+.45));
+   keyPanel*=smoothstep(-.73,-.51,rStudio.y)*smoothstep(.1,.42,rStudio.z);
+   float edgePanel=1.-smoothstep(.03,.07+spread,abs(rStudio.z+.34));
+   edgePanel*=smoothstep(-.6,.18,rStudio.x);
+   float roof=smoothstep(.72,.93,rStudio.y);
+   vec3 panels=vec3(3.2,3.04,2.85)*keyPanel+vec3(1.9,2.48,3.2)*edgePanel+vec3(.85,.96,1.08)*roof;
+   float fr=pow(1.-saturate(dot(normal,geometryViewDir)),5.);
+   reflectedLight.indirectSpecular+=panels*mix(material.specularColor,vec3(.6),fr)*(1.-spread);
+ `);
+}
+function partModel(key,angle){
+ const root=new T.Group(),materialCache=new Map();
+ const steel=fitting.steel,dark=fitting.dark;
+ const insert=(name,mat=steel,...p)=>fitting(root,name,mat,...p);
+ if(key==='sdi')makeRealPole.mountSDI(root,V());
+ if(key==='tp'||key==='stay')insert(key,fitting.tp);
+ if(key==='arm'){
+   insert('arm');
+   for(let i=0;i<3;i++){const [x,y,z]=armSockets[i];insert('pin'+i,steel,x,y-.215,z)}
+ }
+ if(key==='elbow')insert('elbow');
+ if(key==='roller'){insert('roller');insert('bumper',dark)}
+ if(key==='disc'){
+   insert('ring');
+   for(const y of [0,-.105]){insert('disc',fitting.glass,0,y,0);insert('metal',steel,0,y,0)}
+   insert('bottom');
+ }
+ if(key==='lamp')for(const [name,mat] of Object.entries(streetLights.materials))insert(name,mat);
+ let faces=0;
+ for(const mesh of root.children){
+   const src=mesh.material;
+   faces+=mesh.geometry.index.count/3;
+   mesh.geometry=makeRealPole.forDisplay(mesh.geometry);
+   if(!materialCache.has(src)){
+     const mat=src.clone();
+     mat.side=T.DoubleSide;mat.shadowSide=T.BackSide;
+     if(!mat.transparent)mat.depthWrite=true;
+     mat.onBeforeCompile=shader=>stripLighting(shader,angle);
+     if(src===fitting.glass)mat.roughness=.107;
+     if(src===fitting.tp||src.name==='white')mat.roughness=.16;
+     if(src===streetLights.materials.arc)mat.emissive.set(0x261205);
+     if(src===streetLights.materials.lens){mat.emissive.set(0);mat.opacity=.3}
+     if(mesh.geometry.userData.fitting==='bumper'){mat.color.set(0x1b1d1f);mat.roughness=.82;mat.metalness=0}
+     materialCache.set(src,mat);
+   }
+   mesh.material=materialCache.get(src);mesh.castShadow=!mesh.material.transparent;
+   // At macro scale the stacked FBX skirts alias against their own shadow.
+   // Keep the ceramic under the studio lights and cast onto the steel clip.
+   mesh.receiveShadow=mesh.geometry.name!=='Eristin_Valk';
+ }
+ const box=new T.Box3().setFromObject(root,true),size=box.getSize(V()),center=box.getCenter(V());
+ root.position.copy(center).negate();root.updateMatrixWorld(true);
+ return {root,size,faces,dispose(){root.removeFromParent();for(const m of materialCache.values())m.dispose()}};
+}
+const partDialog=$('partViewer');
+let partsRoom=null;
+function prepareParts(){
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer.shadowMap.autoUpdate=false;
+ const stage=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.005,50);
+ const key=new T.DirectionalLight(0xfff0da,2.95),rim=new T.DirectionalLight(0xbddcff,3.6),fill=new T.HemisphereLight(0xe4f2ff,0xaab5c8,1.45);
+ key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.00048;
+ stage.add(key,rim,fill);
+ const angle={value:0},host=$('partCanvas'),canvas=renderer.domElement;
+ host.appendChild(canvas);
+ let model=null,index=0,yaw=0,pitch=0,zoom=1,turn=0,tilt=0,scale=1,spin=false,pale=false,drag=null;
+ let panX=0,panY=0,destX=0,destY=0;
+ let queued=false,last=0,half=1,shadowDirty=true,bufferW=0,bufferH=0;
+ const queue=()=>{if(!queued&&partDialog.open){queued=true;requestAnimationFrame(step)}};
+ function step(now){
+   queued=false;if(!partDialog.open||!model||document.hidden)return;
+   const dt=Math.min(.05,(now-last)/1000);last=now;
+   if(spin&&!drag)turn+=dt*.42;
+   const k=reducedMotion()||drag?1:1-Math.exp(-dt*17);
+   panX=mix(panX,destX,k);panY=mix(panY,destY,k);
+   yaw=mix(yaw,turn,k);pitch=mix(pitch,tilt,k);zoom=mix(zoom,scale,k);
+   const w=host.clientWidth,h=host.clientHeight;
+   if(w&&h)paint(w,h,Math.min(2,devicePixelRatio));
+   if(spin||Math.abs(turn-yaw)+Math.abs(tilt-pitch)+Math.abs(scale-zoom)+Math.abs(destX-panX)+Math.abs(destY-panY)>.00001)queue();
+ }
+ function paint(w,h,ratio){
+   const width=Math.round(w*ratio),height=Math.round(h*ratio);
+   if(width!==bufferW||height!==bufferH){
+     renderer.setSize(width,height,false);bufferW=width;bufferH=height;
+   }
+   const aspect=w/h,range=half/zoom;
+   eye.left=panX-range*aspect;eye.right=panX+range*aspect;eye.top=panY+range;eye.bottom=panY-range;
+   eye.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(5*half);
+   eye.near=.001;eye.far=Math.max(10,half*14);
+   eye.lookAt(0,0,0);eye.updateProjectionMatrix();
+   const a=angle.value;
+   key.position.set(Math.sin(a),.83,Math.cos(a)).multiplyScalar(half*4);
+   rim.position.set(-Math.sin(a),.36,-Math.cos(a)).multiplyScalar(half*3);
+   if(shadowDirty){
+     const d=half*1.72;
+     Object.assign(key.shadow.camera,{left:-d,right:d,bottom:-d,top:d,near:.001,far:d*6});
+     key.shadow.normalBias=d*.0031;key.shadow.camera.updateProjectionMatrix();
+     renderer.shadowMap.needsUpdate=true;shadowDirty=false;
+   }
+   renderer.render(stage,eye);
+ }
+ function spinTo(on){
+   spin=on;$('partSpin').setAttribute('aria-pressed',String(on));
+   $('partSpin').textContent=on?'Pysäytä':'Kierto';queue();
+ }
+ function fit(){
+   const aspect=Math.max(.35,host.clientWidth/Math.max(1,host.clientHeight));
+   const {x,y,z}=model.size,extent=Math.max(Math.hypot(x,z)/aspect,y);
+   half=Math.max(extent*.65,model.size.length()*.53);
+   shadowDirty=true;queue();
+ }
+ function pose(a,b){
+   spinTo(false);
+   destX=destY=0;
+   turn=yaw+Math.atan2(Math.sin(a-yaw),Math.cos(a-yaw));tilt=b;scale=1;queue();
+ }
+ function reset(){
+   const id=partCatalog[index][0];
+   pose(id==='lamp'?-.46:id==='arm'||id==='elbow'?.37:.56,id==='lamp'?-.48:.18);
+ }
+ function select(i){
+   index=(i+partCatalog.length)%partCatalog.length;
+   const [id,name,type,file]=partCatalog[index];
+   model?.dispose();model=partModel(id,angle);stage.add(model.root);
+   $('partCount').textContent=String(index+1).padStart(2,'0')+' / '+String(partCatalog.length).padStart(2,'0');
+   $('partType').textContent=type;$('partName').textContent=name;
+   $('partSource').textContent=file+'   ·   '+model.faces.toLocaleString('fi-FI')+' kolmiota';
+   $('partMeasure').innerHTML=['Leveys','Korkeus','Syvyys'].map((s,k)=>'<span>'+s+'<b>'+mm(model.size.getComponent(k))+'</b></span>').join('');
+   for(const [j] of partCatalog.entries())$('partPick'+j).setAttribute('aria-pressed',String(index===j));
+   $('partPick'+index).scrollIntoView?.({block:'nearest',inline:'nearest'});
+   fit();reset();zoom=1;pitch=tilt;yaw=turn;panX=panY=0;
+   if(!reducedMotion())host.animate?.([{opacity:.3,transform:'scale(.98)'},{opacity:1,transform:'scale(1)'}],{duration:270,easing:'ease-out'});
+ }
+ function relight(){
+   const a=+$('partLighting').value;
+   $('partDegrees').textContent=a+'°';angle.value=a*PI/180;shadowDirty=true;queue();
+ }
+ $('partMark').innerHTML=icon('catalog');$('leavePart').innerHTML=icon('close');
+ $('partPicks').innerHTML=partCatalog.map(([,name],i)=>'<button id="partPick'+i+'"><small>'+String(i+1).padStart(2,'0')+'</small>'+name+'</button>').join('');
+ for(const [i] of partCatalog.entries())$('partPick'+i).onclick=()=>select(i);
+ $('partLighting').oninput=relight;
+ $('partFace').onclick=()=>pose(0,0);$('partSide').onclick=()=>pose(PI/2,0);$('partTop').onclick=()=>pose(0,PI/2-.0001);
+ $('partReset').onclick=reset;$('partSpin').onclick=()=>spinTo(!spin);
+ $('partTone').onclick=()=>{
+   pale=!pale;partDialog.classList.toggle('pale',pale);
+   $('partTone').textContent=pale?'Tumma tausta':'Vaalea tausta';
+   renderer.toneMappingExposure=pale?.91:1.04;queue();
+ };
+ $('partSave').onclick=()=>{
+   const [w,h]=imageSize(host.clientWidth,host.clientHeight,true);
+   const out=document.createElement('canvas');out.width=w;out.height=h;
+   const ctx=out.getContext('2d'),bg=ctx.createRadialGradient(w*.49,h*.46,0,w*.5,h*.5,Math.hypot(w,h)*.54);
+   bg.addColorStop(0,pale?'#eff4f6':'#394957');bg.addColorStop(1,pale?'#a1acb6':'#10151c');
+   ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+   try{paint(w,h,1);ctx.drawImage(canvas,0,0,w,h)}finally{queue()}
+   const name=partCatalog[index][0];
+   out.toBlob(blob=>{
+     if(!blob){$('partSave').textContent='Tallennus epäonnistui';return}
+     const url=URL.createObjectURL(blob),link=document.createElement('a');
+     link.href=url;link.download='Linjamaa-'+name+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
+   },'image/png');
+ };
+ canvas.onpointerdown=e=>{
+   e.preventDefault();spinTo(false);turn=yaw;tilt=pitch;
+   canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,move:e.button!==0||e.shiftKey,id:e.pointerId};
+   destX=panX;destY=panY;scale=zoom;
+ };
+ canvas.onpointermove=e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+   if(drag.move){
+     const k=2*half/(zoom*host.clientHeight);
+     destX=clamp(destX-dx*k,-half,half);destY=clamp(destY+dy*k,-half,half);
+   }else{turn-=dx*.009;tilt=clamp(tilt+dy*.009,-1.568,1.568)}
+   queue();
+ };
+ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=()=>drag=null;
+ canvas.oncontextmenu=e=>e.preventDefault();
+ canvas.onwheel=e=>{
+   e.preventDefault();spinTo(false);
+   const target=clamp(scale*Math.exp(-e.deltaY*(e.deltaMode===1?.043:.00145)),.55,6);
+   const box=canvas.getBoundingClientRect(),shift=2*half*(1/scale-1/target)/box.height;
+   destX=clamp(destX+(e.clientX-box.left-box.width*.5)*shift,-half,half);
+   destY=clamp(destY+(box.top+box.height*.5-e.clientY)*shift,-half,half);
+   if(target<=1)destX=destY=0;
+   scale=target;queue();
+ };
+ canvas.ondblclick=reset;
+ partDialog.onkeydown=e=>{
+   if(e.target===$('partLighting'))return;
+   if(e.key==='Home'){e.preventDefault();reset()}
+   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(index+(e.key==='ArrowRight'?1:-1))}
+ };
+ const obs=new ResizeObserver(()=>{if(model&&partDialog.open)fit()});obs.observe(host);
+ $('leavePart').onclick=()=>partDialog.close();
+ partDialog.onclose=()=>{if(partDialog.open)return;spin=false;drag=null;model?.dispose();model=null;last=0};
+ document.addEventListener?.('visibilitychange',queue);
+ return {show(id){
+   partDialog.showModal();$('partLighting').value=-42;relight();
+   select(Math.max(0,partCatalog.findIndex(p=>p[0]===id)));queue();
+ }};
+}
+function openParts(id='sdi'){
+ if(partDialog.open)return;
+ keys.clear();cancelGesture();clearPreview();
+ partsRoom??=prepareParts();partsRoom.show(id);
 }
 
 // Plan coordinates: east = +X, north = -Z. Display bearings clockwise from north.
@@ -7219,7 +7747,7 @@ function phaseHandles(){
  $('handles').hidden=!st||st.tab!=='pins'||st.photo||['strain','cornerArm','suspension'].includes(st.draft.arm);
  if($('handles').hidden)return;
  for(let i=0;i<3;i++){
-   const a=to2(st.visual.hv[i]),button=$('grip'+i);
+   const a=to2(st.visual.hv[i].clone().add(V(0,.071,0))),button=$('grip'+i);
    button.hidden=!a||a.x<$('studio').offsetWidth+18||a.y<53||a.y>innerHeight+20;
    if(a)button.style.transform='translate('+(a.x-21)+'px,'+(a.y-50)+'px)';
    button.classList.toggle('picked',st.phase===i);
@@ -7433,7 +7961,7 @@ function studioChoices(key,items,value){
    const n=studio.draft;
    let pic='';
    if(key==='arm')pic=portrait({...n,real:null,arm:v,mods:{...n.mods,spacing:0}});
-   if(key==='ins')pic=portrait({...n,real:null,arm:'steel',ins:v,mods:{...n.mods,pins:undefined}},'pin');
+   if(key==='ins')pic=portrait({...standard,pole:'wood',real:n.real&&n.real!=='transformer'?n.real:null,arm:'steel',ins:v,kind:'pole'},'pin');
    return '<button data-part="'+key+'" data-value="'+v+'" class="'+(String(value)===v?'picked ':'')+(pic?'visualOption':'')+'">'+(pic?'<span class="sample">'+pic+'</span>':'')+name+'</button>';
  }).join('')+'</div>';
 }
@@ -7447,6 +7975,7 @@ function renderStudio(){
  const box=$('studioBody'),tabs=$('studioTabs'),foot=$('studioFoot');
  $('reticle').hidden=!st.photo;canvas.style.filter='';
  $('studioNo').textContent='P–'+num(n.id)+'    /    '+volts(n.v);
+ $('keepDesign').hidden=st.photo||n.kind==='source';
  $('studioHeading').textContent=st.photo?'Kuvaustila':'Pylväspaja';
  clearBraceGhost();$('hud').classList.toggle('supportView',inSupports());
  if(!inSupports()){braceTarget=null;braceMoving=-1;canvas.style.cursor='grab'}
@@ -7478,14 +8007,19 @@ function renderStudio(){
    }
    if(['kit','delta','wood','steel','side','double'].includes(n.arm))html+=studioSlider('spacing','Vaihevälin muutos',Math.round((m.spacing||0)*100),-10,40,1,' cm');
  }else if(tab==='pins'){
-   html+='<h3>Tarkennus ja valinta</h3>'+choices('phase',{'-1':'Kaikki',0:'Vasen',1:'Keski',2:'Oikea'},st.phase);
+   html+='<h3>Tarkennus ja valinta</h3>'+choices('phase',{'-1':'Kaikki',0:'L1',1:'L2',2:'L3'},st.phase);
    if(chain){
      const values=[0,1,2].map(i=>m.sdiChains?.[i]?'sdi':(m.strings?.[i]??m.chain)?'glass':'old');
      const pick=st.phase>=0?values[st.phase]:new Set(values).size>1?'mixed':values[0];
      html+='<h3>'+(n.arm==='branch'?'Haaran eristin':'Eristin')+'</h3>'+choices('chain',{old:'Vakio',glass:'Lasi Ø175',sdi:'SDI-38'},pick)+(pick==='glass'?studioSlider('discs','Lautasia',m.counts?.[st.phase]||m.discs||(n.v===45?3:2),2,5,1,' kpl'):'');
    }
    if(!['strain','cornerArm','suspension'].includes(n.arm)){
-    html+='<p class="guide">Napsauta L1, L2 tai L3 kuvassa nähdäksesi osan läheltä. Vedä merkkiä pystysuunnassa säätääksesi korkeutta.</p><h3>Tappieristin</h3>'+choices('ins',{sdi:'SDI-38',tp:'Turun Posliini',white:'Valkoinen',glass:'Vihreä lasi',brown:'Ruskea'},st.phase<0&&m.pins?.some(x=>x!==n.ins)?'mixed':m.pins?.[st.phase]||(n.real&&n.real!=='transformer'&&n.ins==='white'?'sdi':n.ins));
+    const stock=n.real&&n.real!=='transformer';
+    const kinds={sdi:'SDI-38',tp:'Turun Posliini',white:'Valkoinen',glass:'Vihreä lasi',brown:'Ruskea'};
+    if(stock)delete kinds.white;
+    const pins=[0,1,2].map(i=>{const key=m.pins?.[i]||n.ins;return stock&&key==='white'?'sdi':key});
+    html+='<h3>Tappieristin</h3>'+choices('ins',kinds,st.phase<0?(new Set(pins).size>1?'mixed':pins[0]):pins[st.phase]);
+    html+='<p class="guide">Valitse vaihe kuvasta. Vedä merkkiä säätääksesi tapin korkeutta.</p>';
     html+=studioSlider('offset','Tapin korotus',Math.round((m.offsets?.[Math.max(0,st.phase)]||0)*1000),0,200,5,' mm');
     if(single&&st.phase<0)html+='<button class="plain full" id="toChain">Valitse kiristysorsi ja lasiketjut</button>';
    }else html+='<p>Vaihda yksittäistä eristintä valitsemalla vaihe. SDI-38 on näissä asennoissa pelin vapaa sovitus.</p>';
@@ -7512,8 +8046,12 @@ function renderStudio(){
      html+=studioSlider('eggPos','Kohta alhaalta',Math.round((m.eggPos??.5)*100),35,80,1,' %');
    }
  }
- if(n.real&&['arm','pins','body'].includes(tab))html+='<p>Rungon, orren tai eristinten vaihtaminen muuttaa tämän mallin osista kootuksi pylvääksi.</p>';
+ if(n.real&&['arm','body'].includes(tab))html+='<p>Rungon tai orren vaihtaminen muuttaa tämän mallin osista kootuksi pylvääksi.</p>';
+ const browse=['arm','pins','stay','light'].includes(tab);
+ const closePart=selectedPart(n,tab,st.phase),partTitle=partCatalog.find(row=>row[0]===closePart)?.[1];
+ if(browse)html='<button id="inspectPart" class="plain full">'+icon('catalog')+(partTitle?'Tutki · '+partTitle:'Avaa osanäyttely')+'</button>'+html;
  box.innerHTML=html+'<details id="studioData"><summary>Tekniset tiedot</summary><div id="studioSpecs"></div></details>';
+ if(browse)$('inspectPart').onclick=()=>{flushStudio();openParts(closePart||'sdi')};
  $('studioData').ontoggle=()=>{if($('studioData')?.open&&studio)$('studioSpecs').innerHTML=describeModel(st.draft,st.visual.root).table};
  foot.innerHTML='<div class="row"><button id="resetTune" class="plain grow">Palauta</button><button id="compareTune" class="plain grow">Pidä · vertaa</button><button class="plain" id="photoTune" title="Kuvaustila (O)">'+icon('camera')+'</button></div><button class="full primary" id="acceptTune"></button>';
  for(const b of $$('[data-tab]'))b.onclick=()=>chooseStudioTab(b.dataset.tab);
@@ -7560,16 +8098,23 @@ function modular(n){
  if(n.real){
    if(n.guy!=='none'||n.stays)n.stays=supportList(n).map(({ref,...a})=>a);
    if(n.stays)n.guy='none';
-   if(n.real!=='transformer'&&n.ins==='white')n.ins='sdi';
+   if(n.real!=='transformer'){
+     if(n.ins==='white')n.ins='sdi';
+     if(n.mods.pins)n.mods.pins=n.mods.pins.map(k=>k==='white'?'sdi':k);
+   }
    n.real=undefined;n.variant=undefined;
  }
 }
 function changePart(k,value){
  const st=studio,n=st.draft;
  if(k==='phase'){st.phase=+value;renderStudio();focusStudio('pins');return}
- if(k==='ins'&&n.real&&n.real!=='transformer'&&value==='sdi'&&['sdi','white'].includes(n.ins))return;
+ const originalPins=k==='ins'&&n.real&&n.real!=='transformer';
+ if(originalPins){
+   const same=i=>phaseName(n,i)===insNames[value];
+   if(st.phase<0?[0,1,2].every(same):same(st.phase))return;
+ }
  if(k==='variant'){n.variant=value;n.guy=variantGuy(n.real,value);n.stays=undefined}
- if(!['variant','lamp','amka','finish','coating'].includes(k))modular(n);
+ if(!originalPins&&!['variant','lamp','amka','finish','coating'].includes(k))modular(n);
  const m=n.mods??={};
  if(k==='lamp'){m.lamp=value==='on';if(!m.lamp)m.lampOnly=false}
  if(k==='amka'){st.newRuns=+value;m.amka=+value}
@@ -8051,7 +8596,7 @@ function toggleClean(){
 }
 $('hiddenTip').onclick=toggleClean;
 window.addEventListener('keydown',e=>{
- const k=e.key.toLowerCase();if(modal.open)return;
+ const k=e.key.toLowerCase();if(modal.open||partDialog.open)return;
  if(opening){
    if(e.target?.closest?.('button')&&(k==='enter'||k===' '))return;
    if(!e.repeat&&['enter',' ','escape','b'].includes(k)){
@@ -8118,6 +8663,7 @@ window.addEventListener('keydown',e=>{
  if(k==='m')mini();
  if(k==='h')help();
  if(k==='y')ledger();
+ if(k==='x')openParts();
  if(k==='+'||k==='=')zoom(.74);
  if(k==='-')zoom(1.35);
 });
@@ -8179,7 +8725,7 @@ function enterGame(next){
 let last=0,previewStamp=0,ready=false;
 function frame(now){
  const dt=last?Math.min(.08,(now-last)/1000):0;last=now;
- if(document.hidden||modal.open){
+ if(document.hidden||modal.open||partDialog.open){
    mixer.step(now,false);
    requestAnimationFrame(frame);return;
  }

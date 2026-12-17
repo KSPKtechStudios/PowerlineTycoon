@@ -131,9 +131,29 @@ const cableMat=new T.MeshStandardMaterial({color:0xcbd1d7,roughness:.31,metalnes
 const amkaMat=new T.MeshStandardMaterial({color:0x242729,roughness:.78});
 const strandMat=new T.MeshStandardMaterial({color:0x45484b,roughness:.63});
 const ghostMat=new T.MeshBasicMaterial({color:0xffd048,transparent:true,opacity:.66,depthWrite:false}),errorMat=new T.MeshBasicMaterial({color:0xfb5334,transparent:true,opacity:.7,depthWrite:false});
+// A gently twisted highlight follows the local tube circumference. The
+// conductor distance is in metres, independent of span length. Fade the
+// grooves before they alias into noise on the map or in oblique shots.
+function aluminiumStrands(shader){
+ const vary='varying vec2 vConductor;\n';
+ shader.vertexShader='attribute float strandMetres;\n'+vary+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\n vConductor=vec2(strandMetres,uv.y);');
+ shader.fragmentShader=vary+shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   float pitchStrand=vConductor.y*12.0-vConductor.x*39.0;
+   float coverage=(1.-smoothstep(.15,.55,fwidth(pitchStrand)))*(1.-smoothstep(3.,10.,vViewPosition.z));
+   vec3 tangentStrand=dFdx(vViewPosition)*dFdy(vConductor.x)-dFdy(vViewPosition)*dFdx(vConductor.x);
+   tangentStrand*=inversesqrt(max(1.e-20,dot(tangentStrand,tangentStrand)));
+   float groove=cos(6.2831853*pitchStrand);
+   diffuseColor.rgb*=1.-coverage*.24*pow(.5-.5*groove,4.);
+   normal=normalize(normal+.29*coverage*sin(6.2831853*pitchStrand)*tangentStrand);
+ `);
+}
 function makeReadable(mat){
+ mat.customProgramCacheKey=()=>mat===cableMat?'silver-strands':'covered-wire';
  mat.onBeforeCompile=shader=>{
    skyReflection(shader);
+   if(mat===cableMat)aluminiumStrands(shader);
    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     float dep = -(modelViewMatrix * vec4(position,1.)).z;
     transformed += normal * min(0.25, max(0.,dep-9.)*.00066);`);
@@ -200,7 +220,13 @@ function wireMesh(a,b,v,pas=false,runs=1){
  const group=new T.Group();
  function add(path,radius,mat,faces=6){
    const curve=new T.CatmullRomCurve3(path);
-   const mesh=new T.Mesh(new T.TubeGeometry(curve,path.length-1,radius,faces,false),mat);group.add(mesh);
+   const tube=new T.TubeGeometry(curve,path.length-1,radius,faces,false);
+   if(mat===cableMat){
+     const u=tube.attributes.uv,length=curve.getLength(),distance=new Float32Array(u.count);
+     for(let i=0;i<distance.length;i++)distance[i]=u.getX(i)*length;
+     tube.setAttribute('strandMetres',new T.BufferAttribute(distance,1));
+   }
+   group.add(new T.Mesh(tube,mat));
  }
  for(const [u,w] of spansBetween(a,b,v,runs)){
    if(v===.23){

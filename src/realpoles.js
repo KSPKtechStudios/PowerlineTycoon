@@ -1,31 +1,5 @@
 // The supplied FBX uses Z-up metres. The prepacked arrays use the game's
 // Y-up frame. Geometry is shared until the renderer batches a whole pole.
-// Closed surface of revolution based on the profile of Eristin_Valk.
-// All skirts share their seams. Caps and the recessed seat share rim vertices.
-const sdi38=(()=>{
- const g=new THREE.BufferGeometry(),p=[0,0,0],idx=[],steps=48;
- const profile=[[80,0],[88,0],[91,7],[81,21],[59,58],[60,63],[100,69],[104,74],[101,79],[66,96],[63,110],[108,117],[111,123],[108,131],[60,166],[54,184],[57,195],[48,204],[44,208],[44,215],[52,218],[55,229],[54,248],[49,259],[37,271],[29,276],[24,275],[19,269],[16,265],[11,260],[6,258]];
- for(const [r,h] of profile)for(let i=0;i<steps;i++){
-   const a=2*Math.PI*i/steps;
-   const x=r*Math.sin(a);
-   // The top saddle runs parallel to the span. Keep a solid bed below it.
-   const depth=1-Math.min(1,x*x/540);
-   const y=h-Math.max(0,h-184)*depth*(40/74);
-   p.push(x*.001,y*.001,r*.001*Math.cos(a));
- }
- const end=p.length/3;p.push(0,.218,0);
- for(let i=0;i<steps;i++){
-   const j=(i+1)%steps;
-   idx.push(0,1+j,1+i);
-   for(let k=1;k<profile.length;k++){
-     const a=1+(k-1)*steps+i,b=1+(k-1)*steps+j;
-     idx.push(a,b,a+steps,b,b+steps,a+steps);
-   }
-   idx.push(end,end-steps+i,end-steps+j);
- }
- g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
- g.setIndex(idx);g.computeVertexNormals();g.name='SDI-38';return g;
-})();
 const makeRealPole=(()=>{
   const meshes=new Map(),finishes=new Map(),woods=new Map();
   let maps=null,rod=null,block=null;
@@ -105,9 +79,70 @@ const makeRealPole=(()=>{
     geo.setAttribute('position',new T.BufferAttribute(pos,3));
     geo.setAttribute('normal',new T.BufferAttribute(norm,3));
     if(wood)geo.setAttribute('uv',new T.BufferAttribute(uv,2));
-    if(wood||name==='Eristin_Valk'||name==='Hattu')sealRims(geo);
+    geo.name=name;
+    if(wood||name==='Hattu')sealRims(geo);
     meshes.set(key,geo);
     return geo;
+  }
+  // A single FBX object holds three porcelain bodies and a separate object
+  // holds their clips. Reuse those faces, including all split normals. The
+  // objects on stock poles keep their original, complete index buffers.
+  const displayMeshes=new WeakMap(),singles=new Map();
+  function forDisplay(geo){
+    if(geo.name!=='Eristin_Valk')return geo;
+    if(!displayMeshes.has(geo)){
+      const opaque=geo.clone();
+      // Only the two flat end loops of the FBX bell are open. Draw the
+      // existing rims as faces in the render buffer, never edit the asset.
+      sealRims(opaque);
+      displayMeshes.set(geo,opaque);
+    }
+    return displayMeshes.get(geo);
+  }
+  function section(id,contacts,i){
+    const key=id+':'+i;
+    if(singles.has(key))return singles.get(key);
+    const all=geometry(id),pos=all.attributes.position,norm=all.attributes.normal;
+    const min=i?(contacts[i-1][0]+contacts[i][0])/2:-Infinity;
+    const max=i<2?(contacts[i][0]+contacts[i+1][0])/2:Infinity;
+    const out=new T.BufferGeometry(),indices=[],vertices=[],normals=[],map=new Map();
+    for(let k=0;k<all.index.count;k+=3){
+      const x=pos.getX(all.index.getX(k));
+      if(x<min||x>=max)continue;
+      for(let j=k;j<k+3;j++){
+        const a=all.index.getX(j);
+        if(!map.has(a)){
+          map.set(a,map.size);
+          vertices.push(pos.getX(a),pos.getY(a),pos.getZ(a));
+          normals.push(norm.getX(a),norm.getY(a),norm.getZ(a));
+        }
+        indices.push(map.get(a));
+      }
+    }
+    out.name=all.name;
+    out.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    out.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+    out.setIndex(indices);out.computeBoundingBox();
+    singles.set(key,out);return out;
+  }
+  function unit(source=REAL_DATA.straight.A,i=1){
+    const part=name=>section(source.body.find(id=>REAL_DATA.pieces[id][0]===name),source.contacts,i);
+    const insulator=part('Eristin_Valk'),clip=part('Pidike');
+    const contact=V(...source.contacts[i]),base=contact.clone();
+    base.y=insulator.boundingBox.min.y;
+    return {insulator,clip,base,contact};
+  }
+  function mountSDI(root,seat,rotation,ins='sdi',part=unit()){
+    const {insulator,clip,base,contact}=part;
+    for(const g of [insulator,clip]){
+      const item=new T.Mesh(g,material(g.name,{ins}));
+      if(rotation)item.quaternion.copy(rotation);
+      item.position.copy(seat).sub(base.clone().applyQuaternion(item.quaternion));
+      root.add(item);
+    }
+    const p=contact.clone().sub(base);
+    if(rotation)p.applyQuaternion(rotation);
+    return p.add(seat);
   }
   function woodSurface(finish){
     const key=finish==='aged'?'aged':'treated';
@@ -147,7 +182,9 @@ const makeRealPole=(()=>{
     if(!finishes.has(name)){
       const [color,roughness,metalness]=palette[name]||palette.Metalli;
       const m=new T.MeshStandardMaterial({color,roughness,metalness});
-      if(['white','glass','brown'].includes(name))m.side=T.DoubleSide;
+      if(['white','glass','brown'].includes(name)){
+        m.side=T.DoubleSide;m.shadowSide=T.BackSide;m.userData.fixed=true;
+      }
       m.name=name;
       finishes.set(name,m);
     }
@@ -180,16 +217,11 @@ const makeRealPole=(()=>{
     const source=tx?REAL_DATA.transformer.A:REAL_DATA[corner?'corner':'straight'][variant];
     const grain=(Math.abs(n.id||0)%4)*4+'ABCD'.indexOf(variant);
     root.name=tx?'20 kV · Pylväsmuuntamo':corner?'20 kV · Kulmapylväs '+variant:'20 kV · Kannatuspylväs '+variant;
+    const individual=!tx&&(n.mods?.pins||n.ins==='tp');
     const append=(ids,transform)=>{
       for(const id of ids){
         const name=REAL_DATA.pieces[id][0];
-        if(name==='Eristin_Valk'){
-          for(const [x,y,z] of source.contacts){
-            const unit=new T.Mesh(sdi38,material(name,n));
-            unit.position.set(x,y-.23341,z);root.add(unit);
-          }
-          continue;
-        }
+        if(individual&&(name==='Eristin_Valk'||name==='Pidike'))continue;
         const mesh=new T.Mesh(geometry(id,grain),material(name,n));
         if(name==='Pylvas_Puu'||!tx&&ids===source.body&&name==='Sinkitty'){
           if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
@@ -219,12 +251,22 @@ const makeRealPole=(()=>{
       }
     }
     root.userData.hv=source.contacts.map(p=>V(...p));
+    if(individual)root.userData.hv=source.contacts.map((xyz,i)=>{
+      const part=unit(source,i),ins=n.mods?.pins?.[i]||n.ins;
+      if(ins!=='tp')return mountSDI(root,part.base,null,ins,part);
+      const seat=part.base.clone();seat.y+=.093;
+      fitting(root,'tp',fitting.tp,seat.x,seat.y,seat.z);
+      return seat.add(V(seat.x<0?-.051:.051,.03,0));
+    });
     if(!tx)root.userData.armPitch=source.contacts[1][0]-source.contacts[0][0];
     root.userData.rack=[0,1,2].map(i=>i<(n.runs||0)?cableSocket(root,tx,i):V(.35,(tx?4.85:7.07)-.49*i,tx?-.108:.108));
     root.userData.lv=root.userData.rack[0];
     return root;
   }
   realPole.woodSurface=woodSurface;
+  realPole.forDisplay=forDisplay;
+  realPole.mountSDI=mountSDI;
+  realPole.unit=unit;
   return realPole;
 })();
 function isOriginalStay(n,a){

@@ -18,8 +18,9 @@ function phaseName(n,i){
    const count=m.counts?.[i]||m.discs||(n.v===45?3:2);
    return (m.strings?.[i]??m.chain)?count+' × Ø175 mm · lasi':n.arm==='suspension'?'Riippueristin':'Kiristyseristin';
  }
- if(n.real&&n.real!=='transformer'&&(!n.ins||n.ins==='white'))return 'SDI-38';
- return insNames[m.pins?.[i]||n.ins]||'Posliini';
+ const pin=m.pins?.[i]||n.ins;
+ if(n.real&&n.real!=='transformer'&&(!pin||pin==='white'))return 'SDI-38';
+ return insNames[pin]||'Posliini';
 }
 function describeModel(n,root){
  const {hv,lv,armPitch,armWidth,footToTop}=root.userData,m=n.mods||{},am=n.v===.23,tower=n.tx==='tower';
@@ -106,7 +107,7 @@ function portrait(spec,detail='head'){
  if(!photoJobs.has(key))photoJobs.set(key,{n,detail,ids:[]});
  photoJobs.get(key).ids.push(id);
  if(!busyPhoto){busyPhoto=true;requestAnimationFrame(paintPortrait)}
- return '<span class="modelShot" id="'+id+'">'+structureArt(n,true)+'</span>';
+ return '<span class="modelShot" id="'+id+'">'+(detail==='pin'?'<span class="developing" aria-label="Ladataan lähikuvaa"></span>':structureArt(n,true))+'</span>';
 }
 function paintPortrait(){
  busyPhoto=false;
@@ -115,7 +116,7 @@ function paintPortrait(){
    const els=job.ids.map($).filter(Boolean);
    if(!els.length)continue;
    // Draw a studio photograph of the actual mesh once per configuration.
-   let root;
+   let root,isolated;
    try{
      if(!pictureStage){
        pictureStage=makeDepot();
@@ -124,18 +125,28 @@ function paintPortrait(){
        pictureStage.stage.children.find(o=>o.isGridHelper||o.isLineSegments)?.removeFromParent();
      }
      const {stage,engine,eye}=pictureStage,n=job.n;
-     root=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?n.mods?.amka||1:0).root;root.position.set(0,0,0);stage.add(root);
-     const bounds=modelFrame(root,n,job.detail);
+     if(job.detail==='pin'&&['tp','sdi'].includes(n.ins)){
+       isolated=partModel(n.ins,{value:-.55});
+       root=isolated.root;stage.add(root);
+     }else{
+       root=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?n.mods?.amka||1:0).root;root.position.set(0,0,0);stage.add(root);
+     }
+     const bounds=isolated?null:modelFrame(root,n,job.detail);
      const angle=job.detail==='pin'?.77:n.mods?.lamp?.62:n.arm==='branch'||n.arm==='strain'?.68:.33;
      const axis=V(Math.sin(angle),job.detail==='full'||job.detail==='pin'?.14:-.14,Math.cos(angle)).normalize();
      eye.aspect=1.25;eye.updateProjectionMatrix();
-     eye.position.copy(bounds.center).addScaledVector(axis,fitModel(bounds,axis,eye.aspect));eye.lookAt(bounds.center);
+     if(isolated){
+       const {x,y,z}=isolated.size;
+       eye.position.copy(axis).multiplyScalar(Math.max(y*2.08,Math.hypot(x,z)*1.69));eye.lookAt(0,0,0);
+     }else{
+       eye.position.copy(bounds.center).addScaledVector(axis,fitModel(bounds,axis,eye.aspect));eye.lookAt(bounds.center);
+     }
      engine.shadowMap.needsUpdate=true;engine.render(stage,eye);
      const src=engine.domElement.toDataURL('image/png');
      pictureCache.set(key,src);if(pictureCache.size>100)pictureCache.delete(pictureCache.keys().next().value);
      for(const el of els)el.innerHTML='<img alt="" src="'+src+'">';
    }catch(e){console.warn('Esikatselu',e)}
-   finally{freeGroup(root)}
+   finally{if(isolated)isolated.dispose();else freeGroup(root)}
    if(photoJobs.size){busyPhoto=true;requestAnimationFrame(paintPortrait)}
    break;
  }

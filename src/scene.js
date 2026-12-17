@@ -214,7 +214,8 @@ function batch(model){
      return;
    }
    if(!sets.has(mat))sets.set(mat,[]);
-   sets.get(mat).push(o);
+   const geometry=makeRealPole.forDisplay(o.geometry);
+   sets.get(mat).push(geometry===o.geometry?o:{geometry,matrixWorld:o.matrixWorld,material:o.material});
  });
  for(const group of [sets,far])for(const [mat,parts] of group){
    let vc=0,ic=0;

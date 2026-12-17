@@ -60,24 +60,77 @@ function makeDepot(){
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.014;
  return {engine,stage,eye,root:null};
 }
+// Designs belong to the browser, independent of world seed or save slot.
+// Keep a copy of the draft, never network ids, balances, neighbours or positions.
+const libraryKey='linjamaa.designs.1';
+const builtins=presets;
+function readDesigns(){
+ try{
+   const data=JSON.parse(localStorage.getItem(libraryKey)||'[]');
+   if(!Array.isArray(data))return [];
+   return data.filter(d=>d&&typeof d.name==='string'&&d.name.length<=42&&
+     ['line','tx','switch','pole'].includes(d.kind)&&[20,45,.23].includes(d.style?.v)&&
+     Object.hasOwn(armName,d.style.arm)&&Object.hasOwn(poleName,d.style.pole));
+ }catch{return []}
+}
+function designLabel(row){
+ const st=row.style;
+ const type=row.kind==='tx'?txName[st.tx]:st.mods?.lampOnly?'Katuvalo':st.v===.23?'AMKA':armName[st.arm];
+ return [row.name,volts(st.v)+' · '+type,row.kind,st];
+}
+const escapeLabel=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function saveAsDesign(){
+ if(!studio||studio.photo||studio.draft.kind==='source')return;
+ flushStudio();
+ const n=studio.draft;
+ const style=copyDraft({...copyStyle(n),stays:n.stays});
+ const kind=n.kind==='pole'&&!n.mods?.lampOnly?'line':n.kind;
+ const count=studio.newRuns||rackSize(n);
+ if(count)style.mods={...style.mods,amka:count};
+ dialog('Tallenna oma malli',
+   '<form id="designForm"><label for="designName">Mallin nimi</label><input id="designName" type="text" placeholder="Esim. Kylätien kulma" maxlength="42" autocomplete="off" required>'+
+   '<p>Osat, vaihekohtaiset asetukset ja tuet tallentuvat tähän selaimeen. Löydät mallin näyttelyn Omat-välilehdeltä myös muissa maailmoissa.</p>'+
+   '<div id="designIssue" role="status"></div><button class="primary full" type="submit">Tallenna näyttelyyn</button></form>');
+ $('designName').focus();
+ $('designForm').onsubmit=e=>{
+   e.preventDefault();
+   const name=$('designName').value.trim(),list=readDesigns();
+   if(!name||name.length>42){$('designIssue').textContent='Anna mallille nimi.';return}
+   if(list.some(x=>x.name.toLowerCase()===name.toLowerCase())){
+     $('designIssue').textContent='Nimi on jo käytössä. Valitse toinen nimi.';return;
+   }
+   list.push({name,kind,style});
+   try{localStorage.setItem(libraryKey,JSON.stringify(list))}
+   catch{$('designIssue').textContent='Selain ei voinut tallentaa mallia.';return}
+   lastModel=builtins.length+list.length-1;
+   modal.close();toast('Malli tallennettu · Näyttely → Omat');
+ };
+}
+$('keepDesign').onclick=saveAsDesign;
 function catalog(){
+ const mine=readDesigns(),presets=[...builtins,...mine.map(designLabel)],own=i=>i>=builtins.length;
+ if(!presets[lastModel])lastModel=0;
  dialog('Pylväsnäyttely','<div id="bench"><div id="rack"><input id="catalogSearch" type="search" aria-label="Hae rakenteita" placeholder="Hae mallia tai osaa…"><div id="rackFilters"></div><div id="rackList"></div></div>'+
  '<div id="technical"><div id="rotor"><div id="viewport"></div><div class="drawingNo" id="drawingNo"></div><div id="zoomSet"><button id="whole">Koko malli</button><button id="detail">Orsi</button><button id="lampZoom">Valaisin</button></div><div id="showAngles"><button id="face">Edestä</button><button id="sideCam">Sivulta</button><button id="overCam">Ylhäältä</button><button id="spinCam">Kierto</button></div><div class="rotateNote">Vedä ja zoomaa rullalla</div></div>'+
- '<div id="order"><div class="row spread"><button id="fav" title="Lisää suosikkeihin" aria-label="Suosikki"></button><strong class="grow" id="modelName"></strong><strong id="modelPrice"></strong></div><div id="modelInfo"></div><details id="modelSpecs"><summary>Tekniset tiedot</summary><div id="modelData"></div></details>'+
+ '<div id="order"><div class="row spread"><button id="fav" title="Lisää suosikkeihin" aria-label="Suosikki"></button><strong class="grow" id="modelName"></strong><strong id="modelPrice"></strong><button id="forgetModel" class="ic" title="Poista oma malli" aria-label="Poista oma malli" hidden>'+icon('trash')+'</button></div><div id="forgetCheck" hidden><span>Poistetaanko malli näyttelystä?</span><button id="forgetCancel">Peru</button><button id="forgetYes">Poista</button></div><div id="modelInfo"></div><details id="modelSpecs"><summary>Tekniset tiedot</summary><div id="modelData"></div></details>'+
  '<div class="row" id="varRow"><span>Versio</span><div class="switch" id="variants"></div></div>'+
  '<div class="row"><button id="unitPick" class="plain grow">Sijoita pylväs</button><button class="primary grow" id="choose"></button></div></div></div></div>');
  modal.classList.add('workshop');
+ $('dismiss').insertAdjacentHTML('beforebegin','<button id="partAccess" class="plain">'+icon('catalog')+' Tutki osia</button>');
+ if($('partAccess'))$('partAccess').onclick=()=>{setSpin(false);openParts(selectedPart(spec))};
  if(!depot)depot=makeDepot();
+ depot.release?.();
  const {engine,stage,eye}=depot,canvas=engine.domElement;
  $('viewport').appendChild(canvas);
  let chosenIndex=lastModel,variant=cfg.variant||'A',zoomed=true,yaw=.44,pitch=.12,distance=1,drag=null,filter=0,spec,center=V();
+ if(own(chosenIndex)){filter=6;variant=presets[chosenIndex][3].variant||'A'}
  let spin=false,alive=true,bounds=null;
  const savedKey='linjamaa.favourites';
  let favorites=new Set();
  try{favorites=new Set(JSON.parse(localStorage.getItem(savedKey)||'[]'))}catch{}
- const groups=['Kaikki','20 kV','45 kV','Muuntamot','0,4 kV','★'];
+ const groups=['Kaikki','20 kV','45 kV','Muuntamot','0,4 kV','★','Omat'];
  // Preserve saved stars when the product description changes.
- const mark=i=>presets[i][0]+' '+presets[i][1];
+ const mark=i=>own(i)?'mine/'+presets[i][0]:presets[i][0]+' '+presets[i][1];
  for(const [old,name] of [['Kannatuspylväs 20 kV · teräsorsi','Kannatuspylväs'],['Taso-orsi Teräs · 1 100 mm','Taso-orsi']]){
    const i=presets.findIndex(p=>p[0]===name);
    if(i>=0&&favorites.delete(old))favorites.add(mark(i));
@@ -92,7 +145,7 @@ function catalog(){
    try{localStorage.setItem(savedKey,JSON.stringify([...favorites]))}catch{}
    favIcon();if(filter===5)list();
  };
- const matches=i=>filter===0||filter===1&&presets[i][2]!=='tx'&&[undefined,20].includes(presets[i][3].v)||filter===2&&presets[i][3].v===45||filter===3&&presets[i][2]==='tx'||filter===4&&presets[i][3].v===.23||filter===5&&favorites.has(mark(i));
+ const matches=i=>filter===0||filter===1&&presets[i][2]!=='tx'&&[undefined,20].includes(presets[i][3].v)||filter===2&&presets[i][3].v===45||filter===3&&presets[i][2]==='tx'||filter===4&&presets[i][3].v===.23||filter===5&&favorites.has(mark(i))||filter===6&&own(i);
  const visible=i=>{
    const [label,desc,kind,st]=presets[i],info=[label,desc,volts(st.v||20),kind==='tx'?txName[st.tx]:poleName[st.pole||'wood'],st.mods?.lampOnly?'Katuvalo':st.v===.23?'AMKA':armName[st.arm||'wood'],st.mods?.lamp?'valaisin suurpainenatrium':'',timberName(st),insNames[st.real==='corner'?'sdi':st.ins||'white']].join(' ').toLowerCase();
    return matches(i)&&String($('catalogSearch').value||'').trim().toLowerCase().split(/\s+/).every(word=>info.includes(word));
@@ -128,9 +181,15 @@ function catalog(){
  function display(index,resetVariant=true){
    chosenIndex=lastModel=index;$('technical').hidden=false;
    const [label,desc,kind,style]=presets[index];
-   if(resetVariant)variant='A';
-   const adjustable=['corner','straight'].includes(style.real);
-   spec={...standard,...style,kind:kind==='line'?'pole':kind,id:3,x:0,z:0,variant};
+   if(resetVariant||own(index))variant=style.variant||'A';
+   $('forgetModel').hidden=!own(index);
+   $('forgetCheck').hidden=true;
+   const adjustable=!own(index)&&['corner','straight'].includes(style.real);
+   spec={...standard,...style,kind:kind==='line'?'pole':kind,id:3,x:0,z:0,variant,yaw:0};
+   if(style.stays&&style.yaw){
+     const c=Math.cos(style.yaw),s=Math.sin(style.yaw);
+     spec.stays=style.stays.map(a=>({...a,dx:a.dx*c-a.dz*s,dz:a.dx*s+a.dz*c}));
+   }
    if(adjustable)spec.guy=variantGuy(spec.real,variant);
    if(depot.root)freeGroup(depot.root);
    favIcon();$('lampZoom').hidden=!spec.mods?.lamp;
@@ -154,14 +213,28 @@ function catalog(){
  function list(){
    $('rackFilters').innerHTML=groups.map((label,i)=>'<button data-group="'+i+'" class="'+(i===filter?'active':'')+'">'+label+'</button>').join('');
    for(const b of $$('[data-group]'))b.onclick=()=>{filter=+b.dataset.group;list()};
-   $('rackList').innerHTML=presets.map(([a,b,kind,st],i)=>visible(i)?'<button data-model="'+i+'"><span class="code">'+String(i+1).padStart(2,'0')+'</span><span class="silhouette">'+portrait({...standard,...st,kind:kind==='line'?'pole':kind})+'</span><span><b>'+a+'</b><small>'+b+'</small></span><i>›</i></button>':'').join('');
+   $('rackList').innerHTML=presets.map(([a,b,kind,st],i)=>visible(i)?'<button data-model="'+i+'"><span class="code">'+String(i+1).padStart(2,'0')+'</span><span class="silhouette">'+portrait({...standard,...st,kind:kind==='line'?'pole':kind})+'</span><span><b>'+escapeLabel(a)+'</b><small>'+escapeLabel(b)+'</small></span><i>›</i></button>':'').join('');
    for(const b of $$('[data-model]')){b.onclick=()=>display(+b.dataset.model);b.ondblclick=()=>apply(presets[+b.dataset.model][2])}
    $('rackList').scrollTop=0;
    const first=presets.findIndex((v,i)=>visible(i));
-   if(first<0){$('rackList').innerHTML='<p class="noResults">Ei osumia. Kokeile toista hakusanaa tai valitse Kaikki.</p>';$('technical').hidden=true;return}
+   if(first<0){$('rackList').innerHTML='<p class="noResults">'+(filter===6&&!mine.length?'Tallenna oma rakenne pylväspajan painikkeella Tallenna malli.':'Ei osumia. Kokeile toista hakusanaa tai valitse Kaikki.')+'</p>';$('technical').hidden=true;return}
    if(!visible(chosenIndex)){chosenIndex=first;variant='A'}
    display(chosenIndex,false);
  }
+ $('forgetModel').onclick=()=>{$('forgetCheck').hidden=false};
+ $('forgetCancel').onclick=()=>{$('forgetCheck').hidden=true};
+ $('forgetYes').onclick=()=>{
+   if(!own(chosenIndex))return;
+   const i=chosenIndex-builtins.length;
+   const next=readDesigns().filter(d=>d.name!==mine[i].name);
+   try{localStorage.setItem(libraryKey,JSON.stringify(next))}
+   catch{$('forgetCheck').textContent='Poistaminen epäonnistui.';return}
+   favorites.delete(mark(chosenIndex));
+   try{localStorage.setItem(savedKey,JSON.stringify([...favorites]))}catch{}
+   mine.splice(i,1);presets.splice(chosenIndex,1);
+   chosenIndex=lastModel=mine.length?builtins.length+Math.min(i,mine.length-1):0;variant='A';
+   list();
+ };
  function apply(kind){
    const [label,,,style]=presets[chosenIndex];
    const opts={...standard,span:cfg.span,manual:cfg.manual,chain:cfg.chain,...style,variant,guy:spec.guy};
@@ -195,7 +268,15 @@ function catalog(){
    $('rackList').querySelector('.active')?.scrollIntoView({block:'nearest'});
  };
  modal.addEventListener('keydown',navigate);
- modal.addEventListener('close',()=>{alive=false;spin=false;obs.disconnect();modal.removeEventListener('keydown',navigate);freeGroup(depot.root);depot.root=null},{once:true});
+ // A close event from a previous dialog can arrive after this one opened.
+ const onClose=()=>{if(!modal.open)depot.release?.()};
+ depot.release=()=>{
+   alive=false;spin=false;obs.disconnect();
+   modal.removeEventListener('keydown',navigate);modal.removeEventListener('close',onClose);
+   if(depot.root)freeGroup(depot.root);
+   depot.root=null;depot.release=null;
+ };
+ modal.addEventListener('close',onClose);
  list();const active=$('rackList').querySelector('.active');active?.scrollIntoView({block:'nearest'});
  setTimeout(render,350);
 }

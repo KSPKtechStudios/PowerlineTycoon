@@ -443,7 +443,7 @@ function toggleClean(){
 }
 $('hiddenTip').onclick=toggleClean;
 window.addEventListener('keydown',e=>{
- const k=e.key.toLowerCase();if(modal.open)return;
+ const k=e.key.toLowerCase();if(modal.open||partDialog.open)return;
  if(opening){
    if(e.target?.closest?.('button')&&(k==='enter'||k===' '))return;
    if(!e.repeat&&['enter',' ','escape','b'].includes(k)){
@@ -510,6 +510,7 @@ window.addEventListener('keydown',e=>{
  if(k==='m')mini();
  if(k==='h')help();
  if(k==='y')ledger();
+ if(k==='x')openParts();
  if(k==='+'||k==='=')zoom(.74);
  if(k==='-')zoom(1.35);
 });
@@ -571,7 +572,7 @@ function enterGame(next){
 let last=0,previewStamp=0,ready=false;
 function frame(now){
  const dt=last?Math.min(.08,(now-last)/1000):0;last=now;
- if(document.hidden||modal.open){
+ if(document.hidden||modal.open||partDialog.open){
    mixer.step(now,false);
    requestAnimationFrame(frame);return;
  }

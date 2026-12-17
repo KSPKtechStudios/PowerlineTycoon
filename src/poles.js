@@ -217,8 +217,7 @@ const makePole = (() => {
         offset+=mods.offsets?.[phase]||0;
         if(ins==='sdi'){
           if(!kit)cyl(iron,x,y+offset*.5,z,.012,offset+.014,14);
-          mesh(sdi38,ceramic,x,y+offset,z);
-          return V(x,y+offset+.23341,z);
+          return makeRealPole.mountSDI(root,V(x,y+offset,z));
         }
         if(ins==='tp'){
           // Anchor the unmodified porcelain to the GLB stud, then put the
@@ -462,9 +461,7 @@ const makePole = (() => {
       const point=t=>origin.clone().addScaledVector(direction,t);
       const lateral=V(0,0,1).applyQuaternion(rotation);
       if(mods.sdiChains?.[phase]){
-        const body=mesh(sdi38,ceramic,origin.x,origin.y,origin.z);
-        body.quaternion.copy(rotation);
-        return point(.232);
+        return makeRealPole.mountSDI(root,origin,rotation);
       }
       if(mods.strings?.[phase]??mods.chain){
         const body=new T.Group();root.add(body);body.position.copy(origin);

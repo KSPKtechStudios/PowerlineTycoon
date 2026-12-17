@@ -130,6 +130,105 @@ html,body,#hud,#modal{font-family:var(--tech);letter-spacing:0;font-variant-nume
 @media(max-width:730px){#reportMain{grid-template-columns:1fr}#reportMain section+section{padding-left:0;border-left:0}}
 @media(max-height:700px){#buildInfo .placeNote{display:none}#buildInfo #cableChoice button{height:28px}#hud #editor{padding-top:8px}}
 @media(max-width:580px){#hud #finance #cashButton{display:none}}
+/* Parts photography bay */
+#partAccess{margin-left:auto;background:#283440;color:var(--ink);height:32px}
+#inspectPart{margin:8px 0 0;height:35px;color:#c5dbee;background:#202b36;font-size:13px}
+#partViewer{padding:0;margin:auto;width:min(1320px,96vw);height:min(870px,94dvh);max-width:98vw;max-height:98dvh;overflow:hidden;border:1px solid #525d68;border-radius:4px;background:#0e131a;color:var(--ink);font:14px/1.35 var(--tech);box-shadow:0 12px 48px #02050895}
+#partViewer[open]{display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,21vw,290px);grid-template-rows:52px minmax(0,1fr) 36px}
+#partViewer::backdrop{background:#06090ed1;backdrop-filter:blur(8px)}
+#partViewer header,#partViewer footer{display:flex;align-items:center;gap:14px;grid-column:1/-1;padding:0 16px}
+#partViewer header{border-bottom:1px solid #35404b}
+#partViewer h2,#partName{margin:0;font:550 20px/1.1 var(--tech);letter-spacing:-.02em}
+#partMark{color:var(--accent);display:flex}
+#partMark svg,#inspectPart svg,#partAccess svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round}
+#partCount{color:#b4bfcb;margin-left:auto;font:14px var(--mono)}
+#partViewer footer{justify-content:space-between;font:12px var(--mono);letter-spacing:.02em;border-top:1px solid var(--line);color:#bfccd9}
+#partViewer footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#partStage{position:relative;min-width:0;min-height:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 48% 45%,#3b4c5c,#202934 60%,#121921)}
+#partViewer.pale #partStage{color:#182330;background:radial-gradient(ellipse at 48% 45%,#f1f5f8,#aab8c3)}
+#partStage:before,#partStage:after{position:absolute;content:"";pointer-events:none;inset:0;opacity:.34}
+#partStage:before{background:linear-gradient(90deg,#91b0cd28 1px,transparent 1px),linear-gradient(#91b0cd28 1px,transparent 1px);background-size:46px 46px;mask-image:radial-gradient(ellipse,transparent 28%,#000)}
+#partStage:after{inset:16px;background:repeating-linear-gradient(#b3cada 0 1px,transparent 1px 9px) left center/5px 100% no-repeat,repeating-linear-gradient(#b3cada 0 1px,transparent 1px 9px) right center/5px 100% no-repeat}
+#partCanvas{position:absolute;inset:52px 25px 63px}
+#partCanvas canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#partCanvas canvas:active{cursor:grabbing}
+#partCaption{pointer-events:none;position:absolute;left:34px;top:24px;z-index:2}
+#partType{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--accent)}
+.pale #partType{color:#304454}
+#partCaption h3{margin:4px 0;font-size:clamp(23px,2.4vw,36px);color:inherit;text-transform:none;letter-spacing:-.035em}
+#partViewTools{position:absolute;right:32px;top:22px;display:flex;background:#111720db;padding:3px;border:1px solid #ffffff1a;border-radius:3px;color:#eef3f8}
+#partViewTools button{font-size:12px;padding:7px 10px;font-weight:500}
+#partViewTools button:hover{background:#3a4653}
+#partMeasure{position:absolute;inset:auto 0 16px;display:flex;gap:1px;justify-content:center;pointer-events:none}
+#partMeasure span{padding:3px clamp(14px,2.7vw,44px);display:grid;gap:3px;text-align:center;letter-spacing:.07em;text-transform:uppercase;font:11px var(--tech)}
+#partMeasure span+span{border-left:1px solid #abb7c849}
+#partMeasure b{font:500 17px var(--mono);letter-spacing:0;text-transform:none}
+#partViewer aside{display:flex;flex-direction:column;justify-content:space-between;background:#121923;overflow:auto;min-width:0;min-height:0;border-left:1px solid var(--line)}
+#partPicks{padding:12px}
+#partPicks button{width:100%;justify-content:start;padding:0 12px;height:clamp(34px,5.6vh,51px);font-size:14px;font-weight:500;gap:14px;color:#ced8e2;border-bottom:1px solid #ffffff0f;border-radius:0}
+#partPicks small{font:12px var(--mono);opacity:.72}
+#partPicks button:hover,#partActions button:hover,#inspectPart:hover{background:#2c3742}
+#partPicks button[aria-pressed=true],#partActions button[aria-pressed=true]{color:var(--accent);background:#f7b54312;box-shadow:inset 2px 0 var(--accent)}
+#partSettings{display:grid;gap:10px;padding:12px 16px 16px;border-top:1px solid var(--line);background:#10151d}
+#partSettings label{font-size:13px;color:var(--fg);display:flex;justify-content:space-between}
+#partSettings output{color:var(--accent);font-family:var(--mono)}
+#partActions{display:flex;gap:5px;margin-bottom:4px}
+#partActions button{background:var(--lift);height:32px;flex:auto;font-weight:500;font-size:12px}
+#partSave{height:39px}
+@media(max-width:980px){
+ #partCaption{top:15px;left:27px}
+ #partCanvas{inset:86px 10px 60px}
+ #partViewTools{top:66px;left:26px;right:auto}
+ #partViewTools button{padding:4px 6px}
+ #partMeasure span{padding:0 9px}
+ #partMeasure b{font-size:14px}
+}
+@media(max-width:710px){
+ #partViewer[open]{grid-template-columns:1fr;grid-template-rows:43px minmax(180px,1fr) auto 29px}
+ #partViewer aside{display:block;border:0}
+ #partPicks{display:flex;overflow-x:auto;padding:3px}
+ #partPicks button{flex:none;width:auto;height:32px;font-size:13px;gap:6px;padding:0 10px}
+ #partSettings{grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:7px 11px}
+ #partActions{margin:0}
+ #partSettings #partLighting{grid-column:1/-1;width:100%;height:16px;margin:0}
+ #partSettings label{display:none}
+ #partSettings #partSave{grid-row:1;grid-column:2;height:32px;font-size:12px}
+ #partViewer footer span:last-child{display:none}
+ #partTitle{font-size:16px}#partCount{font-size:11px}
+ #partAccess{font-size:12px;padding:4px 8px}#partAccess svg{display:none}
+}
+@media(max-height:500px){
+ #partViewer[open]{grid-template-columns:minmax(0,1fr) 191px;grid-template-rows:34px minmax(0,1fr) 24px}
+ #partViewer aside{overflow:auto;display:block}
+ #partPicks{display:block}#partPicks button{width:100%}
+ #partName{font-size:19px}#partCaption h3{font-size:18px}
+ #partType,#partViewer footer span:last-child{display:none}
+ #partViewTools{top:45px}#partCanvas{inset:68px 8px 39px}
+ #partMeasure{bottom:4px}#partMeasure span{font-size:10px}
+ #partSettings{display:flex;flex-direction:column;align-items:stretch}
+}
+#keepDesign{margin-left:auto;color:var(--blue);font:500 12px var(--tech);padding:6px 9px;border:1px solid var(--line);border-radius:2px}
+#keepDesign:hover{background:#ffffff10;color:#fff}
+#designForm{display:grid;gap:12px}
+#designForm input{display:block;width:100%;height:42px;padding:8px 10px}
+#designForm p{margin:0}
+#designIssue{color:#ffb49a}
+#designIssue:empty{display:none}
+#forgetModel:hover,#forgetYes{color:#ffac98}
+#forgetCheck{display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap;padding:9px 0;font-size:13px}
+#forgetCheck button{background:#ffffff0d;padding:5px 10px}
+#studioBody .choices:has([data-part="phase"]){grid-template-columns:repeat(4,minmax(0,1fr))}
+#studioBody .choices [data-part=phase]{padding:6px 2px;min-height:34px}
+#studioBody .choices [data-value="-1"]{grid-column:1;grid-row:1}
+#studioBody .sample .modelShot{display:grid;place-items:center}
+.developing{width:18px;height:18px;border:2px solid #41505c55;border-top-color:#243748;border-radius:50%;animation:partWait .78s linear infinite}
+@keyframes partWait{to{transform:rotate(360deg)}}
+#rackFilters button:last-child{font-size:12px;color:var(--fg);flex:1}
+#rackFilters button:nth-child(6){color:var(--accent);font-size:15px;flex:.62}
+#rackFilters button{padding-inline:3px}
+@media(min-width:981px) and (max-width:1120px){#rackFilters{gap:1px;padding-inline:5px}#rackFilters button{font-size:11px}}
+@media(max-width:980px){#rackFilters{grid-template-columns:repeat(4,minmax(0,1fr))}#rackFilters button:nth-child(4){grid-column:1/3;grid-row:2}#rackFilters button:nth-child(6){grid-column:4;grid-row:1}}
+@media(max-width:660px){#rackFilters{display:flex;overflow-x:auto;gap:2px}#rackFilters button:nth-child(4),#rackFilters button:last-child{font-size:10px}#rackFilters button{min-width:max-content}#keepDesign{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Opening title. The backdrop is the running 3D scene, offset to the right. */

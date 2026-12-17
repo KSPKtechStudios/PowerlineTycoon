@@ -131,7 +131,7 @@
   <button id="coords" title="Siirry koordinaatteihin (J)"></button>
  </div>
  <aside id="studio" hidden>
-   <div class="row spread"><span class="kicker" id="studioNo"></span><button class="ic" id="studioExit" data-icon="close" title="Sulje (Esc)"></button></div>
+   <div class="row spread"><span class="kicker" id="studioNo"></span><button id="keepDesign" title="Tallenna luonnos näyttelyyn">Tallenna malli</button><button class="ic" id="studioExit" data-icon="close" title="Sulje (Esc)"></button></div>
    <h2 id="studioHeading"></h2>
    <div id="studioTabs"></div><div id="studioBody"></div>
    <div id="studioFoot"></div>
@@ -144,6 +144,27 @@
  <div id="toast" role="status"></div><div id="measure" hidden></div>
 </div>
 <button id="hiddenTip" hidden>Valikot · Tab</button><dialog id="modal"></dialog>
+<dialog id="partViewer" aria-labelledby="partTitle">
+ <header><span id="partMark"></span><h2 id="partTitle">Osanäyttely</h2><span id="partCount"></span><button id="leavePart" class="ic" aria-label="Sulje osanäyttely" title="Sulje (Esc)"></button></header>
+ <section id="partStage">
+   <div id="partCaption"><span id="partType"></span><h3 id="partName"></h3></div>
+   <div id="partCanvas"></div>
+   <div id="partViewTools">
+     <button id="partFace">Edestä</button><button id="partSide">Sivulta</button><button id="partTop">Ylhäältä</button><button id="partReset" title="Palauta kuvakulma (Home)">Palauta</button>
+   </div>
+   <div id="partMeasure"></div>
+ </section>
+ <aside>
+   <div id="partPicks" aria-label="Valitse osa"></div>
+   <div id="partSettings">
+    <div id="partActions"><button id="partSpin">Kierto</button><button id="partTone">Vaalea tausta</button></div>
+    <label for="partLighting">Valon suunta <output id="partDegrees"></output></label>
+    <input id="partLighting" type="range" min="-180" max="180" step="1" value="-42">
+    <button id="partSave" class="primary full">Tallenna kuva</button>
+   </div>
+ </aside>
+ <footer><span id="partSource"></span><span>Vedä ja kierrä · Oikealla siirrät · Rullalla zoomaat</span></footer>
+</dialog>
 <div id="boot"><div><svg viewBox="0 0 160 60"><path d="M8 11Q46 20 80 11T152 10 M80 56V7M61 15H99M65 15L80 32L95 15 M65 15V10M95 15V10 M72 56H88"/></svg><b>LINJAMAA</b><p id="load">Luodaan maastoa…</p><div id="loading" class="loading"></div></div></div>
 <script>
 function fail(e){
@@ -185,6 +206,7 @@ window.addEventListener('error',e=>fail(e.error||e.message));
 /* BRACING */
 /* WORKSHOP */
 /* TECHNICAL */
+/* PARTS */
 /* SURVEY */
 /* INSTRUMENTS */
 /* STUDIO */

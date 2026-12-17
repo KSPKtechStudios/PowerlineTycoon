@@ -23,6 +23,10 @@ Päätiet ovat asfalttia ja pihatiet soraa. Liikenteen määrän voi valita aset
 
 **B** avaa näyttelyn. Vaihda mallia nuolinäppäimillä tai valitse kuva. Tähti lisää mallin suosikkeihin. Kokeile kiertoa ja pikakulmia. Hae esimerkiksi sanoilla *kolmio*, *koukku* tai *AMKA*. Avaa **Tekniset tiedot** mallistossa tai valitun pylvään kohdalla. Mitat kuvaavat pelin 3D-mallia. Korkeus mitataan pylvään keskikohdan maanpinnasta. Vaakasuora väli mitataan orren suunnassa, liitosväli suoraan pisteestä toiseen.
 
+Paina pelissä **X** tai valitse näyttelyssä **Tutki osia**. Nuolinäppäimillä voit selata kahdeksaa alkuperäismalleista koottua osaa. Pyöritä hiirellä, lähennä rullalla osoittimen kohdalle ja siirrä kuvaa hiiren oikealla painikkeella. Kaksoisnapsautus tai **Home** sovittaa osan takaisin kuvaan. Voit kääntää valoa, vaihtaa taustaa ja tallentaa kuvan PNG-tiedostona. Näet myös osan lähdetiedoston, mitat ja alkuperäisten kolmioiden määrän.
+
+Pelin SDI-38 käyttää 20 kV:n pylväiden alkuperäisiä FBX-osia `Eristin_Valk` ja `Pidike`. Piirtoa varten eristimen kaksi avointa päätyä suljetaan olemassa olevien reunapisteiden kohdalta. Alkuperäiset kolmiot säilyvät.
+
 Nimityksiä on tarkistettu [Enston orsimallistosta](https://www.ensto.com/fi/tuotteet/keskijanniteratkaisut-ja-verkostoautomaatio/ilmajohtotarvikkeet/orret/) ja [Carunan ilmajohto-oppaasta](https://caruna.fi/tuotteet-ja-palvelut/sahkoverkko/ilmajohtojen-tunnistaminen). Osien yhdistelmät, mitat ja jännitetasot kuuluvat peliin. Pelin tietoja ei ole tarkoitettu todellisen sähköverkon suunnitteluun.
 
 ## Mittaus ja tartunnat
@@ -36,7 +40,9 @@ Nimityksiä on tarkistettu [Enston orsimallistosta](https://www.ensto.com/fi/tuo
 
 Valitse pylväs hiirellä ja paina **U**. Vedä näkymää hiirellä ja zoomaa rullalla. Voit tarkastella runkoa, ortta, eristimiä ja tukia erikseen. Valitse **Eristimet** ja napsauta L1-, L2- tai L3-merkkiä. Voit vetää merkkiä ylös tai alas. **Kaikki** kohdistaa seuraavan muutoksen kaikkiin kolmeen vaiheeseen. Myös ketjun tyypin ja lasilautasten määrän voi valita vaiheittain. Oletusarvo on kaksi lautasta 20 kV:n mallissa ja kolme 45 kV:n mallissa.
 
-Pidä **Vertaa** painettuna nähdäksesi alkuperäisen rakenteen. **Enter** asentaa osat, **Esc** peruu luonnoksen. Kiinteä FBX-pylväs vaihtuu muokattavaksi rakenteeksi, kun vaihdat siihen osia. Johtimet ja tuet seuraavat esikatselua. Sijoita tuet suoraan **Tuenta**-välilehdellä. Valitse **Runko** siirtääksesi pylvästä kartalla.
+Pidä **Vertaa** painettuna nähdäksesi alkuperäisen rakenteen. **Enter** asentaa osat, **Esc** peruu luonnoksen. 20 kV:n kannatus- ja kulmapylväiden alkuperäinen FBX-runko ja orsi säilyvät, kun vaihdat eristimen. Esimerkiksi orren vaihto siirtää pylvään osista koottavaan malliin. Johtimet ja tuet seuraavat esikatselua. Sijoita tuet suoraan **Tuenta**-välilehdellä. Valitse **Runko** siirtääksesi pylvästä kartalla.
+
+**Tallenna malli** tallentaa luonnoksesta erillisen kopion. Anna sille nimi. Löydät sen näppäimellä **B** kohdasta **Omat** kaikissa saman selaimen pelimaailmoissa. Voit käyttää mallia uudessa linjassa, vaikka peruisit alkuperäisen pylvään muutokset. Mallin poistaminen näyttelystä jättää rakennetut pylväät ennalleen.
 
 Uusista malleista pääset nopeasti alkuun valitsemalla mallistosta **Kolmio-orsi 1 200**. Pylväspajassa voit kokeilla esimerkiksi kuparikyllästettyä mäntyä ja sinkittyä kolmio-ortta tai vaihtaa kiristysorteen ja lasiketjuihin.
 

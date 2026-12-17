@@ -7,7 +7,7 @@ function phaseHandles(){
  $('handles').hidden=!st||st.tab!=='pins'||st.photo||['strain','cornerArm','suspension'].includes(st.draft.arm);
  if($('handles').hidden)return;
  for(let i=0;i<3;i++){
-   const a=to2(st.visual.hv[i]),button=$('grip'+i);
+   const a=to2(st.visual.hv[i].clone().add(V(0,.071,0))),button=$('grip'+i);
    button.hidden=!a||a.x<$('studio').offsetWidth+18||a.y<53||a.y>innerHeight+20;
    if(a)button.style.transform='translate('+(a.x-21)+'px,'+(a.y-50)+'px)';
    button.classList.toggle('picked',st.phase===i);
@@ -221,7 +221,7 @@ function studioChoices(key,items,value){
    const n=studio.draft;
    let pic='';
    if(key==='arm')pic=portrait({...n,real:null,arm:v,mods:{...n.mods,spacing:0}});
-   if(key==='ins')pic=portrait({...n,real:null,arm:'steel',ins:v,mods:{...n.mods,pins:undefined}},'pin');
+   if(key==='ins')pic=portrait({...standard,pole:'wood',real:n.real&&n.real!=='transformer'?n.real:null,arm:'steel',ins:v,kind:'pole'},'pin');
    return '<button data-part="'+key+'" data-value="'+v+'" class="'+(String(value)===v?'picked ':'')+(pic?'visualOption':'')+'">'+(pic?'<span class="sample">'+pic+'</span>':'')+name+'</button>';
  }).join('')+'</div>';
 }
@@ -235,6 +235,7 @@ function renderStudio(){
  const box=$('studioBody'),tabs=$('studioTabs'),foot=$('studioFoot');
  $('reticle').hidden=!st.photo;canvas.style.filter='';
  $('studioNo').textContent='P–'+num(n.id)+'    /    '+volts(n.v);
+ $('keepDesign').hidden=st.photo||n.kind==='source';
  $('studioHeading').textContent=st.photo?'Kuvaustila':'Pylväspaja';
  clearBraceGhost();$('hud').classList.toggle('supportView',inSupports());
  if(!inSupports()){braceTarget=null;braceMoving=-1;canvas.style.cursor='grab'}
@@ -266,14 +267,19 @@ function renderStudio(){
    }
    if(['kit','delta','wood','steel','side','double'].includes(n.arm))html+=studioSlider('spacing','Vaihevälin muutos',Math.round((m.spacing||0)*100),-10,40,1,' cm');
  }else if(tab==='pins'){
-   html+='<h3>Tarkennus ja valinta</h3>'+choices('phase',{'-1':'Kaikki',0:'Vasen',1:'Keski',2:'Oikea'},st.phase);
+   html+='<h3>Tarkennus ja valinta</h3>'+choices('phase',{'-1':'Kaikki',0:'L1',1:'L2',2:'L3'},st.phase);
    if(chain){
      const values=[0,1,2].map(i=>m.sdiChains?.[i]?'sdi':(m.strings?.[i]??m.chain)?'glass':'old');
      const pick=st.phase>=0?values[st.phase]:new Set(values).size>1?'mixed':values[0];
      html+='<h3>'+(n.arm==='branch'?'Haaran eristin':'Eristin')+'</h3>'+choices('chain',{old:'Vakio',glass:'Lasi Ø175',sdi:'SDI-38'},pick)+(pick==='glass'?studioSlider('discs','Lautasia',m.counts?.[st.phase]||m.discs||(n.v===45?3:2),2,5,1,' kpl'):'');
    }
    if(!['strain','cornerArm','suspension'].includes(n.arm)){
-    html+='<p class="guide">Napsauta L1, L2 tai L3 kuvassa nähdäksesi osan läheltä. Vedä merkkiä pystysuunnassa säätääksesi korkeutta.</p><h3>Tappieristin</h3>'+choices('ins',{sdi:'SDI-38',tp:'Turun Posliini',white:'Valkoinen',glass:'Vihreä lasi',brown:'Ruskea'},st.phase<0&&m.pins?.some(x=>x!==n.ins)?'mixed':m.pins?.[st.phase]||(n.real&&n.real!=='transformer'&&n.ins==='white'?'sdi':n.ins));
+    const stock=n.real&&n.real!=='transformer';
+    const kinds={sdi:'SDI-38',tp:'Turun Posliini',white:'Valkoinen',glass:'Vihreä lasi',brown:'Ruskea'};
+    if(stock)delete kinds.white;
+    const pins=[0,1,2].map(i=>{const key=m.pins?.[i]||n.ins;return stock&&key==='white'?'sdi':key});
+    html+='<h3>Tappieristin</h3>'+choices('ins',kinds,st.phase<0?(new Set(pins).size>1?'mixed':pins[0]):pins[st.phase]);
+    html+='<p class="guide">Valitse vaihe kuvasta. Vedä merkkiä säätääksesi tapin korkeutta.</p>';
     html+=studioSlider('offset','Tapin korotus',Math.round((m.offsets?.[Math.max(0,st.phase)]||0)*1000),0,200,5,' mm');
     if(single&&st.phase<0)html+='<button class="plain full" id="toChain">Valitse kiristysorsi ja lasiketjut</button>';
    }else html+='<p>Vaihda yksittäistä eristintä valitsemalla vaihe. SDI-38 on näissä asennoissa pelin vapaa sovitus.</p>';
@@ -300,8 +306,12 @@ function renderStudio(){
      html+=studioSlider('eggPos','Kohta alhaalta',Math.round((m.eggPos??.5)*100),35,80,1,' %');
    }
  }
- if(n.real&&['arm','pins','body'].includes(tab))html+='<p>Rungon, orren tai eristinten vaihtaminen muuttaa tämän mallin osista kootuksi pylvääksi.</p>';
+ if(n.real&&['arm','body'].includes(tab))html+='<p>Rungon tai orren vaihtaminen muuttaa tämän mallin osista kootuksi pylvääksi.</p>';
+ const browse=['arm','pins','stay','light'].includes(tab);
+ const closePart=selectedPart(n,tab,st.phase),partTitle=partCatalog.find(row=>row[0]===closePart)?.[1];
+ if(browse)html='<button id="inspectPart" class="plain full">'+icon('catalog')+(partTitle?'Tutki · '+partTitle:'Avaa osanäyttely')+'</button>'+html;
  box.innerHTML=html+'<details id="studioData"><summary>Tekniset tiedot</summary><div id="studioSpecs"></div></details>';
+ if(browse)$('inspectPart').onclick=()=>{flushStudio();openParts(closePart||'sdi')};
  $('studioData').ontoggle=()=>{if($('studioData')?.open&&studio)$('studioSpecs').innerHTML=describeModel(st.draft,st.visual.root).table};
  foot.innerHTML='<div class="row"><button id="resetTune" class="plain grow">Palauta</button><button id="compareTune" class="plain grow">Pidä · vertaa</button><button class="plain" id="photoTune" title="Kuvaustila (O)">'+icon('camera')+'</button></div><button class="full primary" id="acceptTune"></button>';
  for(const b of $$('[data-tab]'))b.onclick=()=>chooseStudioTab(b.dataset.tab);
@@ -348,16 +358,23 @@ function modular(n){
  if(n.real){
    if(n.guy!=='none'||n.stays)n.stays=supportList(n).map(({ref,...a})=>a);
    if(n.stays)n.guy='none';
-   if(n.real!=='transformer'&&n.ins==='white')n.ins='sdi';
+   if(n.real!=='transformer'){
+     if(n.ins==='white')n.ins='sdi';
+     if(n.mods.pins)n.mods.pins=n.mods.pins.map(k=>k==='white'?'sdi':k);
+   }
    n.real=undefined;n.variant=undefined;
  }
 }
 function changePart(k,value){
  const st=studio,n=st.draft;
  if(k==='phase'){st.phase=+value;renderStudio();focusStudio('pins');return}
- if(k==='ins'&&n.real&&n.real!=='transformer'&&value==='sdi'&&['sdi','white'].includes(n.ins))return;
+ const originalPins=k==='ins'&&n.real&&n.real!=='transformer';
+ if(originalPins){
+   const same=i=>phaseName(n,i)===insNames[value];
+   if(st.phase<0?[0,1,2].every(same):same(st.phase))return;
+ }
  if(k==='variant'){n.variant=value;n.guy=variantGuy(n.real,value);n.stays=undefined}
- if(!['variant','lamp','amka','finish','coating'].includes(k))modular(n);
+ if(!originalPins&&!['variant','lamp','amka','finish','coating'].includes(k))modular(n);
  const m=n.mods??={};
  if(k==='lamp'){m.lamp=value==='on';if(!m.lamp)m.lampOnly=false}
  if(k==='amka'){st.newRuns=+value;m.amka=+value}

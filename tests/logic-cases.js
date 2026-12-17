@@ -66,16 +66,52 @@ function closedSurface(name,g){
  }
  assert.equal(edges.size,0,'Open edges at '+name);
 }
-closedSurface('SDI-38',sdi38);
-assert.equal(sdi38.attributes.position.count,1490);
+const original=makeRealPole.unit();
+const sdi38=original.insulator;
+assert.equal(sdi38.name,'Eristin_Valk');
+assert.equal(sdi38.index.count,688*3);assert.equal(original.clip.index.count,100*3);
+assert.equal(sdi38.attributes.position.count,582);
+const closedSDI=makeRealPole.forDisplay(sdi38);
+assert.equal(closedSDI.index.count,(688+2*16)*3);
+closedSurface('SDI-38',closedSDI);
+assert.equal(sdi38.index.count,688*3);
+for(const k of ['position','normal']){
+ const src=sdi38.attributes[k].array,view=closedSDI.attributes[k].array;
+ assert.ok(src.every((n,i)=>n===view[i]));
+}
+assert.ok(sdi38.index.array.every((n,i)=>n===closedSDI.index.array[i]));
+closedSurface('Pidike',original.clip);
 for(const arm of ['wood','steel','side','double','kit','hook','pas','delta','vertical','strain','branch','suspension','cornerArm']){
  const options={...standard,id:21,kind:'pole',arm,x:0,z:0,pole:arm==='suspension'?'pair':'wood',v:arm==='suspension'?45:20,ins:'sdi',mods:{sdiChains:[true,true,true]}};
  const pole=makePole(options);
  const heads=pole.children.filter(p=>p.geometry===sdi38);
+ assert.equal(pole.children.filter(p=>p.geometry===original.clip).length,heads.length);
  assert.ok(heads.length>=3,arm+' SDI-38 '+heads.length);
  for(const p of heads){assert.ok(!p.material.transparent&&p.material.depthWrite);assert.equal(p.material.side,T.DoubleSide)}
 }
 console.log('SDI-38 watertight mesh, depth writes and 13 arm configurations passed');
+const sourceUnits=makeRealPole.unit();
+for(const [id,title] of partCatalog){
+ const m=partModel(id,{value:0});
+ assert.ok(m.faces>0&&m.size.toArray().every(v=>isFinite(v)&&v>0),title);
+ assert.ok(new T.Box3().setFromObject(m.root,true).getCenter(V()).length()<.0001);
+ if(id==='sdi'){
+   assert.equal(m.faces,788);assert.equal(m.root.children.length,2);
+   assert.equal(m.root.children[0].geometry,closedSDI);
+   assert.equal(m.root.children[1].geometry,sourceUnits.clip);
+ }
+ for(const mesh of m.root.children){
+   const shader={...T.ShaderLib.standard,uniforms:{}};
+   mesh.material.onBeforeCompile(shader);assert.ok(shader.fragmentShader.includes('rStudio'));
+ }
+ m.dispose();
+}
+openParts();assert.ok(partDialog.open);assert.ok($('partSource').textContent.includes('SM_Pylvas_20kV.fbx'));
+$('partPick1').click();assert.ok($('partSource').textContent.includes('posliinieristin_20kV.glb'));
+$('partTop').click();$('partSpin').click();$('partTone').click();$('partSave').click();
+partDialog.onkeydown({key:'ArrowRight',preventDefault(){}});assert.equal($('partName').textContent,'Lasiketju');
+$('leavePart').click();partDialog.onclose();assert.ok(!partDialog.open);
+console.log('Eight imported part assemblies, studio lighting, orbit tools and image export passed');
 const sampleRoot=new T.Group();
 for(const [key,count] of Object.entries({kelo:105584,cu:92404,pine:64098,cap:3702,tp:84476,disc:62080,stay:30568})){
  const item=fitting(sampleRoot,key,key==='disc'?fitting.glass:fitting.tp);
@@ -87,9 +123,23 @@ for(const real of ['corner','straight','transformer'])for(const variant of 'ABCD
  assert.ok(root.userData.footToTop>10);
  if(real!=='transformer'){
    assert.equal(root.userData.armPitch,1.1);
+   const stock=REAL_DATA[real][variant];
+   for(const name of ['Eristin_Valk','Pidike']){
+     const g=root.children.find(c=>c.geometry.name===name).geometry;
+     const src=REAL_DATA.pieces[stock.body.find(id=>REAL_DATA.pieces[id][0]===name)];
+     const raw=atob(src[1]),indices=atob(src[2]);
+     assert.equal(g.index.count*2,indices.length);
+     assert.equal(g.attributes.position.count*12,raw.length);
+     const u16=(s,i)=>s.charCodeAt(i*2)|(s.charCodeAt(i*2+1)<<8);
+     for(let i=0;i<g.index.count;i++)assert.equal(g.index.getX(i),u16(indices,i));
+     for(let i=0;i<g.attributes.position.count;i++)for(let j=0;j<3;j++){
+       const fixed=u16(raw,6*i+j)<<16>>16;
+       assert.equal(g.attributes.position.array[i*3+j],fixed/4096+(j===1?6:0));
+     }
+   }
    assert.ok(Math.abs(root.userData.armWidth-2.32)<.001);
  }
- for(const child of root.children)if(['Eristin_Valk','white','Hattu'].includes(child.material.name)||child.material.map)closedSurface(child.material.name,child.geometry);
+ for(const child of root.children)if(['Eristin_Valk','white','Hattu'].includes(child.material.name)||child.material.map)closedSurface(child.material.name,makeRealPole.forDisplay(child.geometry));
 }
 const kit=makePole(s.nodes[3]),ceramics=kit.children.filter(c=>c.geometry?.userData.fitting==='tp');
 assert.equal(ceramics.length,3);
@@ -173,6 +223,17 @@ openStudio(lookup.get(3));changePart('arm','strain');closeStudio();assert.equal(
 assert.equal(s.cash,initialCash);
 console.log('Studio, camera frustum, phase edits, preview, supports, save, undo and chart passed');
 const existing=lookup.get(3),beforeEdits=snapshot();
+openStudio(existing);chooseStudioTab('pins');changePart('phase','1');changePart('ins','tp');
+assert.equal(studio.draft.real,'corner');
+assert.equal(phaseName(studio.draft,1),insNames.tp);assert.equal(phaseName(studio.draft,0),'SDI-38');
+assert.equal(studio.visual.root.children.filter(c=>c.geometry.userData.fitting==='tp').length,1);
+changePart('ins','sdi');assert.equal(studio.draft.real,'corner');
+assert.ok(studio.visual.hv.every((pt,i)=>pt.distanceTo(parts.get(3).hv[i])<.00001));
+changePart('ins','tp');changePart('arm','kit');
+assert.deepEqual(studio.draft.mods.pins,['sdi','tp','sdi']);
+assert.equal(makePole(studio.draft).children.filter(c=>c.geometry===sdi38).length,2);
+closeStudio();
+assert.equal(snapshot(),beforeEdits);
 openStudio(existing);chooseStudioTab('stay');assert.ok(inSupports());
 commitBrace({type:'prop',dx:4,dz:4,lift:7,leg:0});assert.equal(studio.draft.stays.length,3);
 assert.equal(supportList(existing).length,2);
@@ -288,6 +349,26 @@ $('catalogSearch').value='';$('catalogSearch').oninput();pickControl('group','2'
 assert.ok($$('[data-model]').every(b=>presets[+b.dataset.model][3].v===45));
 $('choose').click();assert.equal(cfg.v,45);assert.equal(mode,'line');
 console.log('Catalog search, voltage filters, empty results and selection passed');
+const preLibrary=snapshot();
+lastModel=0;
+openStudio(lookup.get(3));chooseStudioTab('pins');changePart('phase','0');changePart('ins','tp');
+$('keepDesign').click();$('designName').value='Koivu <A>'; $('designForm').onsubmit({preventDefault(){}});
+assert.equal(readDesigns().length,1);assert.equal(readDesigns()[0].style.mods.pins[0],'tp');
+assert.equal(readDesigns()[0].style.real,'corner');
+assert.equal(readDesigns()[0].style.x,undefined);
+closeStudio();assert.equal(snapshot(),preLibrary);
+catalog();assert.equal($$('[data-model]').length,1);assert.ok($('rackList').innerHTML.includes('Koivu &lt;A&gt;'));
+$('choose').click();assert.equal(mode,'line');assert.equal(cfg.mods.pins[0],'tp');
+assert.equal(cfg.real,'corner');assert.equal(phaseName(cfg,1),'SDI-38');
+catalog();$('forgetModel').click();$('forgetCancel').click();assert.equal(readDesigns().length,1);
+$('forgetModel').click();$('forgetYes').click();assert.equal(readDesigns().length,0);modal.close();
+assert.equal(snapshot(),preLibrary);
+console.log('Local design saved, reused, cancelled and removed without altering the map');
+const wiresShader={...T.ShaderLib.standard,uniforms:{}};
+cableMat.onBeforeCompile(wiresShader);
+assert.ok(wiresShader.vertexShader.includes('strandMetres')&&wiresShader.fragmentShader.includes('pitchStrand'));
+const firstTube=spans.get(edgeKey(s.edges[0])).children[0].geometry;
+assert.ok(firstTube.attributes.strandMetres.getX(firstTube.attributes.position.count-1)>=44.9);
 changeMode('line',null,{style:{...standard,real:'straight',arm:'steel'}});
 const a=lookup.get(3);assert.ok(commitLine(a,{x:52,z:0}));assert.equal(s.edges.length,6);
 assert.ok(commitLine(lineStart,{x:103,z:0}));assert.equal(s.edges.length,8);

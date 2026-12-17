@@ -72,5 +72,5 @@ const streetLights=(()=>{
      light.intensity=165*power;
    });
  }
- return {mount,tick,pool};
+ return {mount,tick,pool,materials:{housing,reflector,seal,lens,arc}};
 })();

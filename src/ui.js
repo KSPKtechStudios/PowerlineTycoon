@@ -310,6 +310,7 @@ function ledger(){
 $('cashButton').onclick=ledger;
 function help(){
  dialog('Rakentajan ohje',
+ '<p><b>Osanäyttely (X)</b> avaa alkuperäiset osat. Vaihda osaa nuolinäppäimillä tai käännä osaa hiirellä. Kuvan voi tallentaa ilman valikoita.</p>'+
  '<p><b>Verkkoraportti (Y)</b> näyttää urakat, tulot ja eri johtimien pituudet. Avaa se myös napsauttamalla kassaa.</p>'+
  '<p><b>Aloita näyttelystä (B).</b> Merkitse suosikkisi tähdellä. Valitse Vedä linjaa tai Sijoita pylväs. Shift pohjassa voit sijoittaa monta pylvästä peräkkäin.</p>'+
  '<p><b>Pylväspaja</b> kokoaa rakenteen, tuet, AMKA-johdot ja katuvalon. Valitse pylväs ja paina U. Katuvalo syttyy yöllä, kun vaihdat valaistusta K-näppäimellä.</p>'+
