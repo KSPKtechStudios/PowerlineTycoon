@@ -9,6 +9,22 @@
 </style></head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Särkilahden 3D-maasto"></canvas>
+<section id="intro" hidden aria-labelledby="nameplate">
+ <div class="introRail">
+   <div class="introBrand"><svg viewBox="0 0 64 54" aria-hidden="true"><path d="M4 13H60 M10 13V6 M54 13V6 M32 48V4 M10 13L32 32L54 13 M26 48H38" stroke-width="2.6"/><path d="M6 5H14 M28 3H36 M50 5H58" stroke-width="4"/></svg>Powerline Tycoon</div>
+   <button id="introSound">Äänet päällä</button>
+ </div>
+ <div class="openingText">
+   <h1 id="nameplate">LINJAMAA</h1>
+   <div class="introSite"><span id="introMap"></span><span id="introDay"></span></div>
+   <div id="entry">
+     <button id="playGame"><span id="entryLabel">Aloita peli</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12H21M14 5L21 12L14 19"/></svg></button>
+     <button id="entryCatalog">Pylväsnäyttely</button>
+     <button id="entryOptions">Asetukset ja tallennukset</button>
+   </div>
+ </div>
+ <div class="introFoot"><span id="entryMode"></span><span id="introData"></span></div>
+</section>
 <div id="hud">
  <canvas id="points"></canvas>
  <div id="hintmini" hidden></div><canvas id="dimensions" aria-hidden="true"></canvas>
@@ -22,7 +38,7 @@
   <div id="finance">
    <div class="stat count"><small>Rakenteet</small><strong id="numPoles"></strong></div>
    <div class="stat dist"><small>Linjapituus</small><strong id="length">–</strong></div>
-   <div class="stat money"><small>Kassa</small><strong id="cash"></strong></div><div class="stat income"><small>Päivätulos</small><strong id="gain"></strong></div>
+   <button id="cashButton" class="stat money" title="Verkkoraportti ja urakat (Y)"><small>Kassa ↗</small><strong id="cash"></strong></button><div class="stat income"><small>Päivätulos</small><strong id="gain"></strong></div>
    <button class="ic" id="silence" title="Mykistä kaikki" aria-label="Mykistä kaikki"></button><button class="ic" id="help" data-icon="help" title="Ohje ja näppäimet (H)"></button><button class="ic" id="settings" data-icon="settings" title="Peliasetukset"></button>
   </div>
  </header>
@@ -61,6 +77,7 @@
   <section id="bracing" hidden></section>
   <div id="buildInfo">
    <div class="switch" id="volt"><button data-v="20">20 kV</button><button data-v="45">45 kV</button><button data-v="0.23">0,4 kV</button></div>
+   <div id="cableChoice" hidden role="group" aria-label="Johdin"><button id="wireAl">Avojohto</button><button id="wirePas">PAS</button></div>
    <button id="presetPick" class="plain full" data-icon="catalog">Valitse näyttelystä</button>
    <p class="placeNote">Muokkaa rakennetta sijoituksen jälkeen pylväspajassa.</p>
    <div id="spanbox">
@@ -157,6 +174,7 @@ window.addEventListener('error',e=>fail(e.error||e.message));
 /* CARTOGRAPHY */
 /* SCENE */
 /* LAMPS */
+/* TRAFFIC */
 /* SHAFTS */
 /* STAYS */
 /* NETWORK */

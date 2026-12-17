@@ -14,15 +14,20 @@ function timberName(n){
 function phaseName(n,i){
  const m=n.mods||{};
  if(['cornerArm','strain','suspension'].includes(n.arm)){
+   if(m.sdiChains?.[i])return 'SDI-38';
    const count=m.counts?.[i]||m.discs||(n.v===45?3:2);
    return (m.strings?.[i]??m.chain)?count+' × Ø175 mm · lasi':n.arm==='suspension'?'Riippueristin':'Kiristyseristin';
  }
+ if(n.real&&n.real!=='transformer'&&(!n.ins||n.ins==='white'))return 'SDI-38';
  return insNames[m.pins?.[i]||n.ins]||'Posliini';
 }
 function describeModel(n,root){
  const {hv,lv,armPitch,armWidth,footToTop}=root.userData,m=n.mods||{},am=n.v===.23,tower=n.tx==='tower';
  const points=am?[lv]:hv,top=Math.max(...points.map(p=>p.y));
- const clear=am&&m.lampOnly&&!root.userData.runs?'Ei johtoa':am?'AMKA-riippukierrejohto':n.arm==='pas'?'Päällystetty avojohto (PAS)':'Avojohto';
+ const linked=lookup.get(n.id)===n?adj(n.id).filter(e=>e.v===20):[];
+ const coatings=new Set(linked.map(e=>!!e.pas));
+ const coated=linked.length?!!linked[0].pas:isPas(n);
+ const clear=am&&m.lampOnly&&!root.userData.runs?'Ei johtoa':am?'AMKA-riippukierrejohto':coatings.size>1?'Alumiini + PAS':coated?'PAS · musta päällyste':'Avojohto · alumiini';
  const pair=n.kind==='source'||n.kind==='tx'&&n.tx==='pair'||n.kind==='pole'&&n.pole==='pair';
  const count=tower?0:pair||n.pole==='a'?2:1,items=supportList(n);
  const brief=[['Jännitetaso',n.kind==='source'?'20 / 45 kV':n.kind==='tx'?volts(n.v)+' / 0,4 kV':volts(n.v)],
@@ -32,7 +37,7 @@ function describeModel(n,root){
    ['Haruksia',items.filter(a=>a.type==='wire').length+' kpl'],['Tukipylväitä',items.filter(a=>a.type==='prop').length+' kpl']];
  if(m.wood&&n.pole!=='a'&&n.pole!=='concrete'&&!tower)main.push(['Rungon pituus',metric(footToTop*1.18)],['Latvahattu',m.cap===false?'Ei':'Kyllä']);
  if(m.lamp)main.push(['Katuvalo','SON-T · 100 W'],['Valopiste',metric(root.userData.lamp.y)],['Varren ulottuma',metric(m.lightArm??2.3)],['Varren suunta',(m.lightAngle??180)+'°']);
- if(n.arm==='cornerArm')main.push(['Kulmarullia','3 kpl']);
+ if(n.arm==='cornerArm')main.push(['Kulmarullia','3 kpl'],['Vetosuunta',m.pull==='right'?'Oikealle':'Vasemmalle']);
  if(root.userData.runs)main.push(['AMKA-kannattimia',root.userData.runs+' kpl']);
  if(n.kind==='tx')main.push(['Pienjännitelähtö',metric(lv.y)]);
  const head=am?(root.userData.runs?[['Kiinnitys','Kannatin'],...root.userData.rack.slice(0,root.userData.runs).map((p,i)=>['AMKA '+(i+1),metric(p.y)])]:[['AMKA','Ei asennettu']]):
@@ -120,26 +125,11 @@ function paintPortrait(){
      }
      const {stage,engine,eye}=pictureStage,n=job.n;
      root=makeVisual(n,n.v===.23&&!n.mods?.lampOnly?n.mods?.amka||1:0).root;root.position.set(0,0,0);stage.add(root);
-     const {hv,lv}=root.userData,mid=hv[1],am=n.v===.23;
-     const center=am?lv.clone():mid.clone().lerp(hv[0].clone().lerp(hv[2],.5),.58);
-     let distance=am?3.5:Math.max(3.2,hv[0].distanceTo(hv[2])*1.44),angle=.31,pitch=-.16;
-     center.y-=.33;
-     if(n.arm==='hook'||n.arm==='vertical'){distance=6.9;center.y-=.21}
-     if(n.arm==='branch'||n.arm==='strain'){distance=6.4;angle=.72;pitch=.21}
-     if(n.kind==='switch'||n.kind==='source'){distance=8.5;center.y-=1.52}
-     if(n.kind==='tx'){distance=12;center.y-=2.55;if(n.tx==='tower'){distance=16;center.y=4.5}}
-     if(n.arm==='cornerArm'){distance=5.8;pitch=-.24}
-     if(n.mods?.lamp){center.lerp(root.userData.lamp,.47);distance=am?6.6:10;angle=.62;pitch=-.28}
-     if(job.detail==='full'){
-       const y=(am?lv:mid).y;
-       center.set(0,y*.5,0);distance=y*1.86+1;angle=.84;pitch=.12;
-     }
-     if(job.detail==='pin'){
-       center.copy(mid);center.y-=.044;distance=.65;angle=.93;pitch=.16;
-       if(n.arm==='strain'||n.arm==='suspension'){distance=1.36;center.y+=.13;angle=1.26}
-     }
+     const bounds=modelFrame(root,n,job.detail);
+     const angle=job.detail==='pin'?.77:n.mods?.lamp?.62:n.arm==='branch'||n.arm==='strain'?.68:.33;
+     const axis=V(Math.sin(angle),job.detail==='full'||job.detail==='pin'?.14:-.14,Math.cos(angle)).normalize();
      eye.aspect=1.25;eye.updateProjectionMatrix();
-     eye.position.copy(center).addScaledVector(V(Math.sin(angle),pitch,Math.cos(angle)).normalize(),distance);eye.lookAt(center);
+     eye.position.copy(bounds.center).addScaledVector(axis,fitModel(bounds,axis,eye.aspect));eye.lookAt(bounds.center);
      engine.shadowMap.needsUpdate=true;engine.render(stage,eye);
      const src=engine.domElement.toDataURL('image/png');
      pictureCache.set(key,src);if(pictureCache.size>100)pictureCache.delete(pictureCache.keys().next().value);

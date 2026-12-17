@@ -96,6 +96,7 @@ const makePole = (() => {
   const rust=mat('ruoste',0x854d34,.82,.16);
   const tar=mat('kaapeli',0x1d2121,.8);
   const ceramic=mat('posliini',0xfffae7,.23,.02);
+  ceramic.side=T.DoubleSide;
   const bronze=mat('ruskea posliini',0x5c3628,.27,.03);
   // A pale bottle-green glass with dark rims and a pair of specular streaks.
   // Keeping the material opaque avoids depth sorting artefacts in long rows.
@@ -214,6 +215,11 @@ const makePole = (() => {
         const ins=mods.pins?.[phase]||n.ins;
         material=ins==='brown'?bronze:ins==='glass'?glass:ceramic;
         offset+=mods.offsets?.[phase]||0;
+        if(ins==='sdi'){
+          if(!kit)cyl(iron,x,y+offset*.5,z,.012,offset+.014,14);
+          mesh(sdi38,ceramic,x,y+offset,z);
+          return V(x,y+offset+.23341,z);
+        }
         if(ins==='tp'){
           // Anchor the unmodified porcelain to the GLB stud, then put the
           // conductor in the waist of the ceramic profile, below the dome.
@@ -455,6 +461,11 @@ const makePole = (() => {
       const rotation=new T.Quaternion().setFromUnitVectors(up,direction);
       const point=t=>origin.clone().addScaledVector(direction,t);
       const lateral=V(0,0,1).applyQuaternion(rotation);
+      if(mods.sdiChains?.[phase]){
+        const body=mesh(sdi38,ceramic,origin.x,origin.y,origin.z);
+        body.quaternion.copy(rotation);
+        return point(.232);
+      }
       if(mods.strings?.[phase]??mods.chain){
         const body=new T.Group();root.add(body);body.position.copy(origin);
         body.quaternion.setFromUnitVectors(V(0,-1,0),direction);
@@ -970,8 +981,8 @@ const makePole = (() => {
         if(layout==='cornerArm'&&plain&&!pair&&!aFrame){
           fitting(root,'elbow',mods.dark?fitting.dark:fitting.steel,0,top);
           root.userData.armWidth=2.35;
+          const dir=V(mods.pull==='right'?1:-1,-.38,0).normalize();
           for(const [i,x] of [-1.2305,-.0905,1.2305].entries()){
-            const dir=V(x>0?1:-1,-.38,0).normalize();
             const p=stringSet(V(x,top-.4305,.143),dir,high?3:2,i);
             const q=new T.Quaternion().setFromUnitVectors(V(0,-1,0),dir);
             q.multiply(new T.Quaternion().setFromAxisAngle(up,PI/2));

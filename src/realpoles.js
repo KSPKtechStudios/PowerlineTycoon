@@ -1,5 +1,31 @@
 // The supplied FBX uses Z-up metres. The prepacked arrays use the game's
 // Y-up frame. Geometry is shared until the renderer batches a whole pole.
+// Closed surface of revolution based on the profile of Eristin_Valk.
+// All skirts share their seams. Caps and the recessed seat share rim vertices.
+const sdi38=(()=>{
+ const g=new THREE.BufferGeometry(),p=[0,0,0],idx=[],steps=48;
+ const profile=[[80,0],[88,0],[91,7],[81,21],[59,58],[60,63],[100,69],[104,74],[101,79],[66,96],[63,110],[108,117],[111,123],[108,131],[60,166],[54,184],[57,195],[48,204],[44,208],[44,215],[52,218],[55,229],[54,248],[49,259],[37,271],[29,276],[24,275],[19,269],[16,265],[11,260],[6,258]];
+ for(const [r,h] of profile)for(let i=0;i<steps;i++){
+   const a=2*Math.PI*i/steps;
+   const x=r*Math.sin(a);
+   // The top saddle runs parallel to the span. Keep a solid bed below it.
+   const depth=1-Math.min(1,x*x/540);
+   const y=h-Math.max(0,h-184)*depth*(40/74);
+   p.push(x*.001,y*.001,r*.001*Math.cos(a));
+ }
+ const end=p.length/3;p.push(0,.218,0);
+ for(let i=0;i<steps;i++){
+   const j=(i+1)%steps;
+   idx.push(0,1+j,1+i);
+   for(let k=1;k<profile.length;k++){
+     const a=1+(k-1)*steps+i,b=1+(k-1)*steps+j;
+     idx.push(a,b,a+steps,b,b+steps,a+steps);
+   }
+   idx.push(end,end-steps+i,end-steps+j);
+ }
+ g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+ g.setIndex(idx);g.computeVertexNormals();g.name='SDI-38';return g;
+})();
 const makeRealPole=(()=>{
   const meshes=new Map(),finishes=new Map(),woods=new Map();
   let maps=null,rod=null,block=null;
@@ -121,6 +147,7 @@ const makeRealPole=(()=>{
     if(!finishes.has(name)){
       const [color,roughness,metalness]=palette[name]||palette.Metalli;
       const m=new T.MeshStandardMaterial({color,roughness,metalness});
+      if(['white','glass','brown'].includes(name))m.side=T.DoubleSide;
       m.name=name;
       finishes.set(name,m);
     }
@@ -156,6 +183,13 @@ const makeRealPole=(()=>{
     const append=(ids,transform)=>{
       for(const id of ids){
         const name=REAL_DATA.pieces[id][0];
+        if(name==='Eristin_Valk'){
+          for(const [x,y,z] of source.contacts){
+            const unit=new T.Mesh(sdi38,material(name,n));
+            unit.position.set(x,y-.23341,z);root.add(unit);
+          }
+          continue;
+        }
         const mesh=new T.Mesh(geometry(id,grain),material(name,n));
         if(name==='Pylvas_Puu'||!tx&&ids===source.body&&name==='Sinkitty'){
           if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();

@@ -7,7 +7,7 @@ const map=new Map(), controls=new Map();
 const classList={add(){},remove(){},toggle(){},contains(){return false}};
 function node(){
  const x={width:400,height:400,offsetWidth:310,clientWidth:420,clientHeight:410,children:[],dataset:{},style:{},hidden:false,classList,
-  toDataURL(){return 'data:image/png;base64,TEST'},toBlob(fn){fn({})},setPointerCapture(){},appendChild(){},append(){},focus(){},click(){this.onclick?.()},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},querySelector(){return null},
+  toDataURL(){return 'data:image/png;base64,TEST'},toBlob(fn){fn({})},setPointerCapture(id){this.pointer=id},hasPointerCapture(id){return this.pointer!=null&&this.pointer===id},releasePointerCapture(){this.pointer=null},appendChild(){},append(){},focus(){},click(){this.onclick?.()},close(){this.open=false},showModal(){this.open=true},insertAdjacentHTML(){},setAttribute(){},addEventListener(){},querySelector(){return null},
   getContext(){return new Proxy({canvas:this,createLinearGradient(){return {addColorStop(){}}},createRadialGradient(){return {addColorStop(){}}},measureText(){return {width:50}},getImageData(a,b,w,h){return {data:new Uint8ClampedArray(4*w*h)}}},{get(o,k){return o[k]||(()=>{})}})},
   set innerHTML(text){this.html=String(text);register(this.html,this)},get innerHTML(){return this.html||''}};
  return x;

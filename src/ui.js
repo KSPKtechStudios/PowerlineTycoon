@@ -52,12 +52,12 @@ let mapPower=false,editorReturn=null,lockedRotation=false,editingBackup=null;
 $('silence').onclick=mixer.toggle;mixer.sync();
 const toolNames={survey:'Mittaus',stay:'Tuenta',look:'Kamera',pole:'Pylväs',line:'Linjaveto',tx:'Muuntamo',move:'Siirrä rakennetta',switch:'Erotinpylväs',erase:'Purku'};
 const cursor=()=>editing?'grab':mode==='look'?'grab':mode==='erase'?'pointer':mode==='move'?'move':'crosshair';
-const insNames={tp:'Turun Posliini',white:'Posliini',glass:'Lasi',brown:'Ruskea posliini'};
+const insNames={sdi:'SDI-38',tp:'Turun Posliini',white:'Posliini',glass:'Lasi',brown:'Ruskea posliini'};
 function materialName(n){
  const names=[0,1,2].map(i=>phaseName(n,i));
  return new Set(names).size===1?names[0]:'Vaihekohtaiset eristimet';
 }
-const wireTitle=n=>n.v===.23?'AMKA · 400 / 230 V':n.arm==='pas'?'20 kV · PAS-johto':volts(n.v)+' · Avojohto';
+const wireTitle=n=>n.v===.23?'AMKA · 400 / 230 V':isPas(n)?'20 kV · PAS, musta':volts(n.v)+' · Avojohto, Al';
 function lineHint(){
  if(lineStart)return 'Napsauta maata, pylvästä tai johtoa  ·  Esc päättää vedon';
  return 'Vedä pylväästä tai johdosta  ·  Shift lukitsee suunnan';
@@ -127,6 +127,12 @@ function form(){
  normalizeStyle(mode);
  const tx=mode==='tx',tower=tx&&cfg.tx==='tower',am=cfg.v===.23,sw=mode==='switch';
  const spec=chosen(),price=costOf(spec),changeCost=editing?Math.max(150,price-costOf(editNode)+150):0;
+ $('cableChoice').hidden=mode!=='line'||cfg.v!==20;
+ for(const [id,val] of [['wireAl','bare'],['wirePas','pas']]){
+   const b=$(id),on=(val==='pas')===isPas(cfg);
+   b.setAttribute('aria-pressed',String(on));b.classList.toggle('picked',on);
+   b.onclick=()=>{cfg.mods={...cfg.mods,coating:val};form();previewDirty=true};
+ }
  $('presetPick').hidden=editing;
  $('volt').hidden=editing||spec.mods?.lampOnly;$('apply').hidden=!editing;
  $('spanbox').hidden=mode!=='line';$('rot').hidden=mode==='line';
@@ -218,7 +224,7 @@ const presets=[
  ['Kyllästetty mänty','Kolmio · lasi','line',{arm:'kit',ins:'glass',mods:{wood:'pine'}}],
  ['Lasiketju 20','2 × Ø175 · kiristys','line',{arm:'strain',mods:{wood:'pine',chain:true}}],
  ['Lasiketju 45','3 × Ø175 · kiristys','line',{v:45,arm:'strain',mods:{wood:'cu',chain:true}}],
- ['Kannatuspylväs','20 kV · teräsorsi','line',{real:'straight',arm:'steel'}],
+ ['Kannatuspylväs','20 kV · SDI-38','line',{real:'straight',arm:'steel',ins:'sdi'}],
  ['Kulmapylväs','20 kV · harukset','line',{real:'corner',arm:'steel',guy:'double'}],
  ['Jakelumuuntamo','20 kV · yksi pylväs','tx',{real:'transformer',arm:'steel',tx:'single'}],
  ['Haaroitusorsi','Poikittainen haara','line',{arm:'branch',ins:'brown'}],
@@ -228,7 +234,7 @@ const presets=[
  ['Puuorsi','Puinen taso-orsi','line',{}],
  ['Koukkuasennus','Lasi · harmaa puu','line',{arm:'hook',finish:'aged',ins:'glass'}],
  ['A-pylväs','Koukut · posliini','line',{arm:'hook',pole:'a',finish:'aged'}],
- ['Taso-orsi','Teräs · 1 100 mm','line',{arm:'steel',finish:'aged'}],
+ ['Taso-orsi','Teräs · SDI-38','line',{arm:'steel',finish:'aged',ins:'sdi'}],
  ['PAS-johto','Päällystetty avojohto','line',{arm:'pas'}],
  ['Kaksoisorsi','Kaksi ortta','line',{arm:'double',guy:'double',ins:'brown'}],
  ['Erotinpylväs','Linjaerotin','switch',{arm:'steel',guy:'single',ins:'brown',finish:'aged'}],
@@ -276,8 +282,35 @@ function dialog(name,contents){
  if(!modal.open)modal.showModal();
 }
 
+function ledger(){
+ const stats=electrify(),jobs=contracts(stats);
+ const groups=[['Avojohto · 20 kV',e=>e.v===20&&!e.pas],['PAS · 20 kV',e=>e.v===20&&e.pas],
+   ['Avojohto · 45 kV',e=>e.v===45],['AMKA · 0,4 kV',e=>e.v===.23]];
+ const ratio=(n,d)=>d?Math.round(100*n/d):0;
+ const lengths=groups.map(([name,filter])=>{
+   const links=s.edges.filter(filter),length=links.reduce((a,e)=>a+e.length,0);
+   const live=links.reduce((a,e)=>a+(edgeLive(e)?e.length:0),0);
+   return '<div class="summaryLine"><b>'+name+'</b><span>'+metres(length)+'</span><span>'+metres(live)+'</span></div>';
+ }).join('');
+ const rows=jobs.map(([name,text,n,cap,pay,unit],i)=>{
+   const done=i<s.mission,pending=i===s.mission;
+   return '<div class="contractRow'+(pending?' current':'')+'"><b>'+String(i+1).padStart(2,'0')+' &nbsp; '+name+'</b><span>'+(done?'Valmis':euros(pay))+'</span>'+
+     (done?'':'<p>'+text+'</p><div class="jobProgress"><progress max="'+cap+'" value="'+Math.min(cap,n)+'"></progress><span>'+Math.min(cap,Math.floor(n+.001))+' / '+cap+' '+unit+'</span></div>')+'</div>';
+ }).join('');
+ const lines=[['Johtotulot',euros(stats.revenue)],['Muuntamot',euros(stats.tx*195)],['Asiakkaat',euros(stats.clients*160)],
+    ['Tievalaistus',euros(stats.lights*28)],['Ylläpito','−'+euros(stats.upkeep)],['Päivätulos',euros(daily)]];
+ dialog('Verkkoraportti','<div id="reportMain"><section><h3>Verkko · '+ratio(stats.live,total)+' % jännitteisenä</h3>'+
+   '<div class="summaryLine legend"><span>Johdin</span><span>Pituus</span><span>Käytössä</span></div>'+lengths+
+   '<h3>Liittymät ja tievalaistus</h3>'+specTable([['Asiakkaita',stats.clients],['Muuntamoita',stats.tx],['Tievarren valaisimia',stats.lights]])+
+   (s.sandbox?'<p>Vapaa rakentelu</p>':'<h3>Talous · päivä '+s.day+'</h3>'+specTable(lines)+
+   '<p>Kassassa '+euros(s.cash)+' · päivän arvio ilman urakkapalkkioita.</p>')+
+   '</section><section><h3>'+(s.sandbox?'Rakennusideoita':'Urakat · '+s.mission+' / '+jobs.length)+'</h3>'+rows+'</section></div>');
+ modal.classList.add('wide');
+}
+$('cashButton').onclick=ledger;
 function help(){
  dialog('Rakentajan ohje',
+ '<p><b>Verkkoraportti (Y)</b> näyttää urakat, tulot ja eri johtimien pituudet. Avaa se myös napsauttamalla kassaa.</p>'+
  '<p><b>Aloita näyttelystä (B).</b> Merkitse suosikkisi tähdellä. Valitse Vedä linjaa tai Sijoita pylväs. Shift pohjassa voit sijoittaa monta pylvästä peräkkäin.</p>'+
  '<p><b>Pylväspaja</b> kokoaa rakenteen, tuet, AMKA-johdot ja katuvalon. Valitse pylväs ja paina U. Katuvalo syttyy yöllä, kun vaihdat valaistusta K-näppäimellä.</p>'+
  '<p><b>Mittaus (7)</b> mittaa reitin, alueen tai jänteen. Valitse Johdin ja napsauta johtoa nähdäksesi riippuman ja pienimmän maavaran. Mittaus ei muuta verkkoa.</p>'+
@@ -310,6 +343,7 @@ function settings(index=slot){
  '<div class="keyrow"><span id="resolution"></span><span>Piirtotarkkuus</span></div>'+
  '<label class="dial"><span>Auringonsäteet</span><output id="rayValue">'+shaftStrength+' %</output><input id="rays" type="range" min="0" max="100" value="'+shaftStrength+'"></label>'+
  '<label class="keyrow">Vähennä animaatioita<input type="checkbox" id="minimal" '+(minimal?'checked':'')+'></label>'+
+ '<label class="keyrow">Liikenne<select id="traffic"><option value="0">Ei liikennettä</option><option value="1">Rauhallinen</option><option value="2">Vilkas</option></select></label>'+
  mixer.panel()+
  '<h3>Tallennuspaikat</h3><p>'+(saving?'Peli tallentuu tähän selaimeen. Käytössä on paikka '+(slot+1)+'.':'Selain ei salli tallentamista.')+'</p>'+
  '<div class="slotList">'+games.map((g,i)=>'<button data-slot="'+i+'" class="'+(index===i?'on':'')+'">Paikka '+(i+1)+'<small>'+(g?(g.sandbox?'Vapaa':'Urakka')+' · '+g.day+' pv':'Tyhjä')+'</small></button>').join('')+'</div>'+
@@ -326,6 +360,7 @@ function settings(index=slot){
  $('quality').value=quality;showSize();
  $('rays').oninput=e=>{shaftStrength=+e.target.value;$('rayValue').textContent=shaftStrength+' %';try{localStorage.setItem('linjamaa.rays',shaftStrength)}catch{}};
  $('quality').onchange=()=>{quality=$('quality').value;try{localStorage.setItem('linjamaa.quality',quality)}catch{}resize();showSize()};
+ $('traffic').value=String(traffic.density);$('traffic').onchange=()=>traffic.setDensity(+$('traffic').value);
  mixer.bind();
  for(const b of $$('[data-slot]'))b.onclick=()=>settings(+b.dataset.slot);
  if($('loadGame'))$('loadGame').onclick=()=>loadGame(index,games[index]);

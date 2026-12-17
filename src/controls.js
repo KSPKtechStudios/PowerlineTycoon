@@ -444,6 +444,13 @@ function toggleClean(){
 $('hiddenTip').onclick=toggleClean;
 window.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();if(modal.open)return;
+ if(opening){
+   if(e.target?.closest?.('button')&&(k==='enter'||k===' '))return;
+   if(!e.repeat&&['enter',' ','escape','b'].includes(k)){
+     e.preventDefault();$(k==='b'?'entryCatalog':'playGame').click();
+   }
+   return;
+ }
  if(tour){
    e.preventDefault();if(e.repeat)return;
    if(k===' ')$('tourPause').click();else stopTour();
@@ -502,6 +509,7 @@ window.addEventListener('keydown',e=>{
  if(k==='g')overview();
  if(k==='m')mini();
  if(k==='h')help();
+ if(k==='y')ledger();
  if(k==='+'||k==='=')zoom(.74);
  if(k==='-')zoom(1.35);
 });
@@ -515,25 +523,74 @@ window.addEventListener('blur',()=>{
 });
 window.addEventListener('pagehide',save);
 window.addEventListener('resize',()=>{$('task').hidden=false;hints()});
+// The menu uses the actual save as its background without changing the saved
+// camera, advancing the contract clock or editing any piece of the grid.
+function introCamera(dt){
+ const shot=opening;
+ if(!reducedMotion())shot.t+=dt;
+ const move=1-Math.exp(-shot.t/5);
+ const sway=Math.sin(shot.t*.14);
+ const width=innerWidth,heightPx=innerHeight,portrait=width<heightPx*.94;
+ const yaw=shot.yaw+.37+.29*move+sway*.09;
+ const r=(shot.wide?14.8:6.95)+(1-move)*2.65;
+ const pitch=-.07+.19*move+sway*.044;
+ Object.assign(view,{x:shot.x,z:shot.z,lift:shot.lift-.6*move,yaw,pitch,r});
+ camera.setViewOffset(width,heightPx,portrait?-.09*width:-.202*width,portrait?.208*heightPx:.045*heightPx,width,heightPx);
+ setCam();
+}
+function beginIntro(){
+ if(opening)return;
+ const node=lookup.get(3)||s.nodes[0],p=parts.get(node.id);
+ const aim=node.v===.23?p.lv:p.hv[1];
+ opening={from:{...(flight?.to||view)},x:node.x,z:node.z,yaw:node.yaw||0,lift:aim.y-height(node.x,node.z)-.59,
+   wide:node.kind!=='pole'||node.v===45,t:0};
+ startView();keys.clear();setDaylight('dusk',true);
+ $('introMap').textContent=WORLD_SEED;
+ $('introDay').textContent='Päivä '+s.day;
+ $('entryMode').textContent=(s.sandbox?'Vapaa rakentaminen':'Urakka')+'   /   '+(slot+1);
+ $('introData').textContent='P–'+num(node.id)+'   /   '+volts(node.v)+'   /   '+(node.v===.23?'AMKA':armName[node.arm]||title(node));
+ $('entryLabel').textContent=loadedGame?'Jatka peliä':'Aloita peli';
+ $('hud').inert=true;$('hud').classList.add('atTitle');canvas.inert=true;
+ $('intro').hidden=false;
+ $('playGame').onclick=()=>enterGame();
+ $('entryCatalog').onclick=()=>enterGame('catalog');
+ $('entryOptions').onclick=()=>enterGame('settings');
+ $('introSound').onclick=()=>{mixer.toggle();mixer.arm()};
+ introCamera(0);
+}
+function enterGame(next){
+ if(!opening)return;
+ const {from}=opening;opening=null;last=0;
+ Object.assign(view,from);camera.clearViewOffset();camera.aspect=innerWidth/innerHeight;
+ setCam();setDaylight(lightKey,reducedMotion()||!!next);
+ $('intro').hidden=true;$('hud').classList.remove('atTitle');
+ $('hud').inert=false;canvas.inert=false;canvas.focus({preventScroll:true});
+ if(next==='catalog')catalog();
+ else if(next==='settings')settings();
+}
 let last=0,previewStamp=0,ready=false;
 function frame(now){
  const dt=last?Math.min(.08,(now-last)/1000):0;last=now;
- mixer.step(now,!document.hidden&&!modal.open&&gesture?.type==='line'&&gesture.moved);
  if(document.hidden||modal.open){
+   mixer.step(now,false);
    requestAnimationFrame(frame);return;
  }
  {
-   if(document.hasFocus()&&!studio)s.elapsed+=dt*rate;
-   if(s.elapsed>=40){
+   if(!opening&&document.hasFocus()&&!studio)s.elapsed+=dt*rate;
+   if(!opening&&s.elapsed>=40){
      s.elapsed-=40;s.day++;
      if(!s.sandbox){const profit=Math.max(-s.cash,daily);s.cash+=profit;s.earned=(s.earned||0)+profit}
      counters();save();
    }
-   updateCamera(dt);stepDaylight(dt);stepConstruction(now);streetLights.tick(dt);
+   if(opening)introCamera(dt);else updateCamera(dt);
+   stepDaylight(dt);stepConstruction(now);streetLights.tick(dt);
+   traffic.tick(dt,studio||(opening&&reducedMotion())?0:rate);
    updateLand(view.x,view.z,view.r);refreshHouses(view.x,view.z);
    sky.material.uniforms.wind.value=(sky.material.uniforms.wind.value+dt*.000028)%1;
    if(previewDirty&&now-previewStamp>16){refreshPreview();previewStamp=now}
-   drawMap();markers();drawBraces();instrumentFrame(now);if(studio)phaseHandles();
+   mixer.step(now,!!(mode==='line'&&mouse&&document.hasFocus()&&
+     (gesture?gesture.type==='line'&&gesture.moved:lineStart&&profileDraft)));
+   if(!opening){drawMap();markers();drawBraces();instrumentFrame(now);if(studio)phaseHandles()}
    for(const {root} of parts.values()){
      const near=camera.position.distanceToSquared(root.position)<Math.pow((quality==='fast'?17:quality==='ultra'?40:28)*Math.max(1,camera.zoom*51/camera.fov),2);
      if(near!==root.userData.near){
@@ -559,5 +616,7 @@ if(s.cameraView&&Object.keys(view).every(k=>Number.isFinite(s.cameraView[k]))){
  const n=lookup.get(3);view.x=n.x;view.z=n.z;
  if(n.real){view.yaw=.5;view.lift=8.84;view.r=10.6;view.pitch=-.065}
 }else overview();
-setCam();requestAnimationFrame(frame);
+setCam();
+beginIntro();saveReady=true;
+requestAnimationFrame(frame);
 

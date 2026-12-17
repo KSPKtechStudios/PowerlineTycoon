@@ -8,13 +8,14 @@ const fresh=(sandbox=false,empty=false,seed=WORLD_SEED)=>{
  const edges=nodes.slice(1).map(n=>({a:n.id-1,b:n.id,v:20,length:45,cost:0}));
  return {version:3,seed:seedOf(seed),nodes:empty?nodes.slice(0,1):nodes,edges:empty?[]:edges,base:empty?0:180,cash:125000,next:6,day:1,elapsed:0,mission:0,sandbox};
 };
+let saveReady=false;
 let s=loadedGame||fresh(),saving=true,rate=1,selected=s.nodes.find(n=>n.id===3)?.id||1,mode='look',editing=false;
 let lookup=new Map(),parts=new Map(),spans=new Map(),energy=new Map(),daily=0,total=0;
 let loadingMap=false;
 const historyBack=[],historyNext=[], snapshot=()=>JSON.stringify(s);
 function save(){
- if(loadingMap)return;
- try{localStorage.setItem(SAVE,JSON.stringify({...s,seed:WORLD_SEED,cameraView:{...(studio?.from||view)}}));saving=true}catch{saving=false}
+ if(loadingMap||!saveReady)return;
+ try{localStorage.setItem(SAVE,JSON.stringify({...s,seed:WORLD_SEED,cameraView:{...(opening?.from||studio?.from||view)}}));saving=true}catch{saving=false}
 
 }
 function memo(anchor=null){
@@ -50,7 +51,8 @@ function costOf(n){
  if(n.kind==='tx'&&n.tx==='tower')return base+(n.v===45?2800:0);
  return base+(n.stays?.reduce((p,a)=>p+(a.type==='wire'?145:420),0)||0)+(n.v===.23?-140:({wood:0,steel:110,branch:590,cornerArm:620,vertical:225,strain:415,suspension:980,side:230,delta:280,kit:330,hook:60,double:310,pas:195})[n.arm])+(n.v===45?440:0)+({none:0,single:145,double:270})[n.guy];
 }
-const lineRate=v=>v===.23?7:v===20?(cfg.arm==='pas'?17:13):23;
+const isPas=n=>n.v===20&&(n.mods?.coating?n.mods.coating==='pas':n.arm==='pas');
+const lineRate=v=>v===.23?7:v===20?(isPas(cfg)?17:13):23;
 const affordable=cost=>s.sandbox||s.cash>=cost;
 const pay=cost=>{if(!s.sandbox)s.cash-=cost};
 function edgeLive(e){
@@ -81,8 +83,11 @@ function electrify(){
  }
  const tx=s.nodes.filter(n=>n.kind==='tx'&&energy.get(n.id).has(n.v)).length;
  const clients=farms.filter(n=>energy.get(n.id).has(.23)).length;
- daily=Math.round(revenue+tx*195+clients*160-9*(s.nodes.length-1)-total*.065);
- return {live,lv,main,tx,clients};
+ const lights=s.nodes.filter(n=>n.mods?.lamp&&Math.abs(nearRoad(n.x,n.z))<=16&&energy.get(n.id).size).length;
+ const pas=s.edges.reduce((sum,e)=>sum+(e.v===20&&e.pas&&edgeLive(e)?e.length:0),0);
+ const upkeep=9*(s.nodes.length-1)+total*.065;
+ daily=Math.round(revenue+tx*195+clients*160+28*lights-upkeep);
+ return {live,lv,main,tx,clients,revenue,lights,pas,upkeep};
 }
 function contracts(stats){
  const ext=Math.max(0,stats.live-s.base);
@@ -91,7 +96,10 @@ function contracts(stats){
    ['Muuntamo mäelle','Kytke valitsemasi muuntamo 20 tai 45 kV:n linjaan.',stats.tx,1,9200,'kpl'],
    ['Riippukierrejohto','Vedä muuntamolta 0,4 kV:n AMKA-linjaa vähintään 80 metriä.',stats.lv,80,7800,'m'],
    ['Uusi runkolinja','Rakenna syöttöpisteestä 150 metriä 45 kV:n verkkoa.',stats.main,150,15500,'m'],
-   ['Särkilahden verkko','Kasvata jännitteinen verkko kilometrin mittaiseksi.',stats.live,1000,25000,'m']
+   ['Särkilahden verkko','Kasvata jännitteinen verkko kilometrin mittaiseksi.',stats.live,1000,25000,'m'],
+   ['Valot kylätielle','Lisää neljä katuvaloa jännitteisiin pylväisiin enintään 16 m päähän maantien keskilinjasta.',stats.lights,4,12500,'kpl'],
+   ['Metsätaival','Rakenna tai vaihda 250 metriä jännitteistä 20 kV:n johtoa PAS-johdoksi.',stats.pas,250,18500,'m'],
+   ['Kylän liittymät','Tuo sähkö kolmelle tilalle AMKA-johdolla.',stats.clients,3,20000,'kpl']
  ];
 }
 function missionUI(stats,award){
@@ -118,13 +126,14 @@ function counters(){
  $('date').textContent='Päivä '+s.day;
  $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
 }
-const pasMat=new T.MeshStandardMaterial({color:0x252829,roughness:.79});
-const cableMat=new T.MeshStandardMaterial({color:0x454947,roughness:.57,metalness:.31});
+const pasMat=new T.MeshStandardMaterial({color:0x101113,roughness:.78,metalness:0});
+const cableMat=new T.MeshStandardMaterial({color:0xcbd1d7,roughness:.31,metalness:.62});
 const amkaMat=new T.MeshStandardMaterial({color:0x242729,roughness:.78});
 const strandMat=new T.MeshStandardMaterial({color:0x45484b,roughness:.63});
 const ghostMat=new T.MeshBasicMaterial({color:0xffd048,transparent:true,opacity:.66,depthWrite:false}),errorMat=new T.MeshBasicMaterial({color:0xfb5334,transparent:true,opacity:.7,depthWrite:false});
 function makeReadable(mat){
  mat.onBeforeCompile=shader=>{
+   skyReflection(shader);
    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     float dep = -(modelViewMatrix * vec4(position,1.)).z;
     transformed += normal * min(0.25, max(0.,dep-9.)*.00066);`);
@@ -197,7 +206,7 @@ function wireMesh(a,b,v,pas=false,runs=1){
    if(v===.23){
      add(hanging(u,w,v,22),.025,amkaMat,8);
      for(let i=0;i<3;i++)add(hanging(u,w,v,Math.ceil(u.distanceTo(w)*7.5),.022,i*PI*2/3),.011,i===1?strandMat:amkaMat,4);
-   }else add(hanging(u,w,v,24),pas?.018:v===45?.016:.012,pas?pasMat:cableMat);
+   }else add(hanging(u,w,v,24),pas?.019:v===45?.016:.012,pas?pasMat:cableMat,10);
  }
  scene.add(group);return group;
 }
@@ -378,7 +387,7 @@ function design(a,b){
      const wirePrice=Math.round(len*lineRate(cfg.v)*runs);
      reason=reason||spanProblem(prev,n,cfg.v);
      if(!reason&&overlaps(prev,n,cfg.v))reason='Samaan suuntaan kulkee jo linja.';
-     edges.push({a:prev.id,b:n.id,v:cfg.v,length:len,cost:wirePrice,runs,pas:cfg.arm==='pas'});cost+=wirePrice;
+     edges.push({a:prev.id,b:n.id,v:cfg.v,length:len,cost:wirePrice,runs,pas:isPas(cfg)});cost+=wirePrice;
    }
    chain.push(n);
  }
@@ -430,8 +439,12 @@ function erase(hit){
  pay(-refund);selected=null;clearPreview();rebuild();toast((e?'Johto purettu':title(n)+' purettu')+(s.sandbox?'':'  ·  +'+euros(refund)));
 }
 const lineOk=new T.LineBasicMaterial({color:0xffe47a,depthTest:false,transparent:true,opacity:.94}),lineNo=new T.LineBasicMaterial({color:0xff6945,depthTest:false,transparent:true,opacity:.92});
+const previewColors=new T.BufferAttribute(new Float32Array(50000),3).setUsage(T.DynamicDrawUsage);
+const silverPreview=new T.Color(0xe4ecf1),darkPreview=new T.Color(0x17191b);
+lineOk.color.set(0xffffff);lineOk.vertexColors=true;
 const previewLines=new T.LineSegments(new T.BufferGeometry(),lineOk);
 const strokeBuffer=new T.BufferAttribute(new Float32Array(50000),3).setUsage(T.DynamicDrawUsage);
+previewLines.geometry.setAttribute('color',previewColors);
 previewLines.geometry.setAttribute('position',strokeBuffer);
 previewLines.frustumCulled=false;previewLines.renderOrder=10;previewLines.visible=false;scene.add(previewLines);
 let strokeCount=0,ghostCount=0,hiddenDrag=null;
@@ -478,14 +491,18 @@ function measure(p,label,bad=false){
  if(el.textContent!==label)el.textContent=label;
  markerAt(p);
 }
-function guide(a,b,v,bad,runs=1){
+function guide(a,b,v,bad,runs=1,pas=isPas(cfg)){
+ const tint=v===.23||pas?darkPreview:silverPreview;
  for(const [u,w] of spansBetween(a,b,v,runs)){
    const path=hanging(u,w,v,10);
    for(let j=1;j<path.length;j++){
-     for(const p of [path[j-1],path[j]])strokeBuffer.setXYZ(strokeCount++,p.x,p.y,p.z);
+     for(const p of [path[j-1],path[j]]){
+       previewColors.setXYZ(strokeCount,tint.r,tint.g,tint.b);
+       strokeBuffer.setXYZ(strokeCount++,p.x,p.y,p.z);
+     }
    }
  }
- previewLines.geometry.setDrawRange(0,strokeCount);strokeBuffer.needsUpdate=true;
+ previewLines.geometry.setDrawRange(0,strokeCount);strokeBuffer.needsUpdate=previewColors.needsUpdate=true;
  previewLines.material=bad?lineNo:lineOk;previewLines.visible=true;
 }
 function showPlan(a,b,mouse){
@@ -495,7 +512,7 @@ function showPlan(a,b,mouse){
    profileDraft={plan,models};
    for(const cut of plan.splits){
      const obj=models[plan.chain.indexOf(cut.n)];
-     for(const id of [cut.e.a,cut.e.b])guide(obj,visualOf(lookup.get(id)),cut.e.v,bad);
+     for(const id of [cut.e.a,cut.e.b])guide(obj,visualOf(lookup.get(id)),cut.e.v,bad,cut.e.runs,!!cut.e.pas);
    }
    for(let i=1;i<models.length;i++)guide(models[i-1],models[i],cfg.v,bad,plan.edges[i-1]?.runs);
  }
@@ -505,7 +522,7 @@ function showPlan(a,b,mouse){
 }
 function ghostInsert(ins,bad){
  const v=ghostAt(ins.n,bad);
- for(const id of [ins.e.a,ins.e.b])guide(v,visualOf(lookup.get(id)),ins.e.v,bad);
+ for(const id of [ins.e.a,ins.e.b])guide(v,visualOf(lookup.get(id)),ins.e.v,bad,ins.e.runs,!!ins.e.pas);
 }
 function movePlan(p,preview){
  if(!moving||!p)return null;
@@ -527,7 +544,7 @@ function movePlan(p,preview){
  if(preview){
    parts.get(n.id).root.visible=false;hiddenDrag=n.id;
    const obj=ghostAt(n,!!reason);
-   for(const e of edges){spans.get(edgeKey(e)).visible=false;guide(obj,visualOf(otherEnd(e,n.id)),e.v,!!reason,e.runs)}
+   for(const e of edges){spans.get(edgeKey(e)).visible=false;guide(obj,visualOf(otherEnd(e,n.id)),e.v,!!reason,e.runs,!!e.pas)}
  }
  return {n,edges,reason,cost};
 }

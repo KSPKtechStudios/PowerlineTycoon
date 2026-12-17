@@ -227,7 +227,7 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
     stroke(field,'#71843e',16,verge);
     stroke(field,'#8f9946',12.3,verge);
     stroke(field,'#737835',9.2,verge);
-    stroke(field,'#a29a5b',7.4,verge);
+    stroke(field,'#a29a5b',7.4,verge);stroke(field,'#515359',6.4,verge);
     for(let i=0;i<11800;i++){
       const x=r(-636,636),z=r(-636,636),radius=r(.8,13);
       ellipse(field,x,z,radius*.73,radius*1.6,r(-.45,.45),random()<.55?'rgba(42,59,15,.041)':'rgba(254,226,137,.041)');
@@ -312,17 +312,46 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
       ellipse(road,random()>.5?x:512-x,y,r(1,6),r(3,10),r(-.6,.6),random()>.55?'rgba(94,103,43,.43)':'rgba(179,159,93,.36)');
     }
     grit(road,39);
+    // World-space longitudinal UVs carry the centre line across streamed tiles.
+    function pavement(){
+      const w=512,h=1024,c=canvas(w,h),pixels=c.getImageData(0,0,w,h),a=pixels.data;
+      let state=71723;
+      const noise=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+      for(let y=0;y<h;y++){
+        const phase=y*TAU/h;
+        for(let x=0;x<w;x++){
+          const lane=abs(x-w*.5),edge=lane+noise()*3+1.6*sin(phase*8);
+          const chip=(noise()+noise()+noise()-1.5)*22;
+          const grain=chip+sin(x*.49+sin(phase*4))*1.6+cos(phase*7+x*.091)*1.8;
+          const rut=abs(lane-115-.9*sin(phase*3));
+          const tone=80+grain-10*Math.exp(-((rut-52)**2)/560)+Math.max(0,lane-206)*.23;
+          const line=abs(lane-213)<3.8||(lane<3.6&&y<256);
+          const value=line&&noise()>.045?213+grain:edge>238?134+grain*1.6:tone;
+          const k=4*(y*w+x);a[k]=value+(edge>238?13:-2);a[k+1]=value;a[k+2]=value+(edge>238?-18:line?-13:3);a[k+3]=255;
+        }
+      }
+      c.putImageData(pixels,0,0);
+      for(let i=0;i<9;i++){
+        c.beginPath();let x=noise()*430+45,y=noise()*875;
+        c.moveTo(x,y);
+        for(let k=0;k<16;k++)c.lineTo(x+=noise()*6-3,y+=noise()*8);
+        c.strokeStyle='rgba(25,27,24,.34)';c.lineWidth=.65+noise();c.stroke();
+      }
+      const map=image(c);map.wrapT=T.RepeatWrapping;map.anisotropy=12;
+      return new T.MeshStandardMaterial({map,roughness:.89,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,side:T.DoubleSide});
+    }
+    const asphalt=pavement();
     const gravel=image(road);
     gravel.wrapT=T.RepeatWrapping;gravel.anisotropy=8;
     const rp=[],ru=[],ri=[],across=[-3.54,-2.61,-1.7,0,1.7,2.61,3.54];
     for(let z=-640;z<=640;z+=2){
       for(let j=0;j<across.length;j++){
-        const lateral=across[j],x=roadX(z)+lateral+r(-.06,.06),k=rp.length/3;
-        rp.push(x,height(x,z)+.034+.067*(1-(lateral/3.55)**2),z);ru.push(.5+lateral/7.08,z/15);
+        const lateral=across[j],x=roadX(z)+lateral+r(-.003,.003),k=rp.length/3;
+        rp.push(x,height(x,z)+.034+.067*(1-(lateral/3.55)**2),z);ru.push(.5+lateral/7.08,z/14.16);
         if(j>0&&z>-640)ri.push(k-8,k-1,k-7,k-1,k,k-7);
       }
     }
-    place(geo(rp,ru,ri),dirt(new T.MeshStandardMaterial({map:gravel,roughness:.98,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})),'Kylätie');
+    place(geo(rp,ru,ri),asphalt,'Maantie');
 
     // Narrow, paired tyre tracks connect the farmyards to the village road.
     const driveP=[],driveU=[],driveI=[],tracks=[];
@@ -678,8 +707,8 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
           for(let j=0;j<=6;j++){
             const offset=(j/3-1)*width;
             const [a,b]=point(t,offset),k=rp.length/3;
-            rp.push(a,height(a,b)+.047+.066*(1-(offset/width)**2),b);
-            ru.push(j/6,t*len/15);
+            rp.push(a,height(a,b)+(width>3?.034:.041)+.067*(1-(offset/width)**2),b);
+            ru.push(j/6,width>3?b/14.16:t*len/15);
             if(j&&l)ri.push(k-8,k-1,k-7,k-1,k,k-7);
           }
         }
@@ -687,6 +716,10 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
       for(const i of cols)if(x===i*640&&(i||z< -640||z>=640))ribbon(192,320,3.54,(t,d)=>{
         const b=z+t*320;return [roadX(b,i)+d,b];
       });
+      if(rp.length){
+        const m=new T.Mesh(geo(rp,ru,ri),asphalt);m.name='Maantie';m.receiveShadow=true;
+        patch.group.add(m);patch.asphalt=m;rp.length=ru.length=ri.length=0;
+      }
       for(const l of lanes)if(l.a>=x&&l.a<x+320&&l.b>=z&&l.b<z+320){
         ribbon(Math.ceil(abs(l.dx)),abs(l.dx),1.85,(t,d)=>[l.a+t*l.dx,l.b+ease(t)*l.dz+d]);
       }
@@ -727,7 +760,7 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
         const list=[];
         for(let b=z-8;b<=z+328;b+=4)list.push(roadX(b,i),b);
         stroke(c,'#819344',14,list);stroke(c,'#91a04d',10,list);
-        stroke(c,'#aa9c65',7.1,list);stroke(c,'#b9a583',5.2,list);
+        stroke(c,'#857e66',7.1,list);stroke(c,'#515359',6.3,list);
       }
       for(const l of lanes){
         const path=[];
@@ -805,6 +838,7 @@ const {height,roadX,roadXs,nearRoad,makeLand,clearTrees,updateLand,landCover,lan
     function dispose(p){
       p.group.removeFromParent();p.floor.material.map.dispose();p.floor.material.dispose();p.floor.geometry.dispose();
       if(p.road)p.road.geometry.dispose();
+      if(p.asphalt)p.asphalt.geometry.dispose();
       for(const b of p.batches)b.forest.dispose();
       p.c.canvas.width=p.c.canvas.height=1;
     }

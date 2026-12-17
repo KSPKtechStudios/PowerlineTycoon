@@ -6,12 +6,18 @@
 
 1. Jos sait pelin ZIP-pakettina, pura se ensin.
 2. Avaa `index.html` Chromessa tai Edgessä. Peli käyttää WebGL:ää ja toimii myös ilman verkkoyhteyttä.
-3. Paina **B** ja valitse **Kulmapylväs**. Kokeile versioita A–D ja kääntele mallia hiirellä. Koko mallin ja lähikuvan välillä voi vaihtaa kaksoisnapsautuksella.
+3. Paina aloitusruudussa **Pylväsnäyttely** tai pelissä **B** ja valitse **Kulmapylväs**. Kokeile versioita A–D ja kääntele mallia hiirellä. Koko mallin ja lähikuvan välillä voi vaihtaa kaksoisnapsautuksella.
 4. Valitse **Vedä linjaa**. Vedä nykyisestä pylväästä pellolle ja napsauta seuraavaa kulmaa. Päätä veto hiiren oikealla painikkeella tai Escillä. Voit myös valita **Sijoita pylväs** ja päättää paikat yksitellen.
 
 Alapalkin **Kamera** palauttaa tarkasteluun. **Sijoita** avaa pylvään, muuntamon ja erottimen valinnat. Pidä Shift pohjassa sijoittaaksesi useita rakenteita peräkkäin. Oikean reunan työkalupainike avaa lisää kameran ja kartan toimintoja. **H** näyttää ohjeen.
 
-Peli tallentaa etenemisen selaimeen. Tallennukset eivät siirry automaattisesti toiseen selaimeen tai laitteeseen.
+Aloitusruudussa **Enter** käynnistää pelin. Taustalla näkyy tallennettu maailma iltavalossa. Urakan kello käynnistyy vasta pelissä. Peli tallentaa etenemisen selaimeen. Tallennukset eivät siirry automaattisesti toiseen selaimeen tai laitteeseen.
+
+## Urakat ja maantiet
+
+Avaa **Verkkoraportti** kassasta tai paina **Y**. Tarkista johdinpituudet, käytössä olevat osuudet, tulot, ylläpito ja seuraavat urakat. Valmiiden urakoiden palkkiot maksetaan kerran. Verkon laajentamisen lisäksi voit valaista maantien, rakentaa PAS-johtoa ja yhdistää maatiloja. Pelissä tievalaistus tuottaa 28 euroa päivässä valaisinta kohti, kun pylväs on jännitteinen ja enintään 16 metrin päässä maantien keskilinjasta.
+
+Päätiet ovat asfalttia ja pihatiet soraa. Liikenteen määrän voi valita asetuksista. Välilyönti pysäyttää kellon ja autot. Liikenne pysähtyy myös pylväspajan ja kuvaustilan ajaksi.
 
 ## Pylväsnäyttely ja tekniset tiedot
 
@@ -36,14 +42,16 @@ Uusista malleista pääset nopeasti alkuun valitsemalla mallistosta **Kolmio-ors
 
 ## Uudet varusteet
 
-- Valitse **Orsi → Kulmaorsi** yksittäiselle puu- tai betonipylväälle. **Eristimet** avaa vaakasuuntaiset ketjut ja vaihekohtaiset lautaset. Kulmarullat ovat ketjujen päissä.
+- Valitse **Orsi → Kulmaorsi** yksittäiselle puu- tai betonipylväälle. **Eristimet** avaa vaakasuuntaiset ketjut ja vaihekohtaiset lautaset. Kulmarullat ovat ketjujen päissä. Vaihda kaikkien kolmen ketjun suunta kohdasta **Orsi → Vetosuunta**.
+- **SDI-38** löytyy jokaiselta orsityypiltä kohdasta **Eristimet**. Yksittäistä vaihetta voi vaihtaa erikseen. Ketjujen paikalle asetettu SDI-38 on pelin vapaa sovitus.
+- Valitse 20 kV:n linjanvedossa hopeinen alumiiniavojohto tai mattamusta PAS-johto orresta riippumatta. Muuta olemassa olevien jänteiden johdinta pylväspajan **Orsi**-välilehdeltä. Muutos koskee valittuun pylvääseen liittyviä 20 kV:n jänteitä.
 - Valitse **Katuvalo**. Säädä suurpainenatriumvalaisimen suunta, korkeus ja ulottuma. **Katso yöllä** vaihtaa koko maailman valaistuksen. Erillinen valaisinpylväs löytyy näyttelystä. Pelin valot syttyvät yöllä myös keskeneräisissä verkoissa. Oranssit valokeilat lasketaan lähimmille valaisimille.
 - Valitse **AMKA** ja yhdestä kolmeen rinnakkaista johtoa. Määrä vaikuttaa valitun pylvään AMKA-jänteisiin. Valitse **Vedä AMKA tästä** aloittaaksesi uuden vedon. Pihaliittymät ovat yksittäisiä. Kannattimet ilmestyvät linjan mukana ja katoavat viimeisen johdon purkamisen jälkeen.
 - Valitse pylväs ja **Jatka linjaa**, kun haluat käyttää samaa rakennetta seuraavalla osuudella. **Kopioi** tekee yksittäisen kopion.
 
 ## Äänet
 
-Musiikki alkaa ensimmäisestä painalluksesta. Asetuksissa on erilliset säädöt musiikille, napsautuksille ja linjanvedolle. Yläpalkin kaiutin mykistää kaiken. Peli käyttää mukana toimitettuja tiedostoja *Architect of the Grid*, *Dragon Studio Mouse Click 4* ja *Liecio Menu Beep Short Snap*.
+Musiikki alkaa ensimmäisestä painalluksesta, kun äänet ovat käytössä. Napsahdus kuuluu painikkeita käyttäessä. Linjanvetoääni toistuu sekä hiirellä vetäessä että aloituspisteen ja seuraavan napsautuksen välisen esikatselun aikana. Esc lopettaa vedon. Asetuksissa on erilliset säädöt musiikille, napsautuksille ja linjanvedolle. Kokeile tehosteita asetusten kuuntelupainikkeilla. Yläpalkin kaiutin mykistää kaiken. Peli käyttää mukana toimitettuja tiedostoja *Architect of the Grid*, *Dragon Studio Mouse Click 4* ja *Liecio Menu Beep Short Snap*.
 
 ## Grafiikka ja kuvaustila
 

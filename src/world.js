@@ -3,7 +3,7 @@ const MAIN='linjamaa.sarkilahti.3'+(location.hash==='#studio'?'.draft':'');
 const slotKey=i=>MAIN+(i?'.'+i:'');
 const DEFAULT_SEED='Särkilahti';
 const seedOf=value=>typeof value==='string'&&value.trim()?value.trim().normalize('NFC').slice(0,42):DEFAULT_SEED;
-let slot=0;
+let slot=0,opening=null;
 try{slot=Math.max(0,Math.min(parseInt(localStorage.getItem(MAIN+'.current'))||0,2))}catch{}
 let SAVE=slotKey(slot);
 function readSlot(i){

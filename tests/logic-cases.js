@@ -1,17 +1,53 @@
-frame(1);frame(20);
+assert.ok(opening);frame(1);frame(20);
 assert.equal(s.nodes.length,5);assert.equal(total,180);
 console.log('Startup',s.nodes.length,farms.length,parts.size);
 const music=audioTracks.find(p=>p.src===gameMedia.music),tick=audioTracks.find(p=>p.src===gameMedia.tick),click=audioTracks.find(p=>p.src===gameMedia.click);
 assert.ok(audioTracks.every(p=>p.paused&&p.volume<=.13));
 events.pointerdown[0]();assert.ok(music.loop&&!music.paused);
 events.click[0]({target:{closest:()=>$('settings')}});assert.equal(click.playCount,1);
+const pressSettings={button:0,detail:1,target:{closest:()=>$('settings')}};
+events.pointerdown[0](pressSettings);events.click[0](pressSettings);assert.equal(click.playCount,2);
 mixer.step(100,true);mixer.step(200,true);mixer.step(500,true);assert.equal(tick.playCount,2);
 mixer.step(510,false);assert.ok(tick.paused);
 $('silence').click();assert.ok(music.paused&&audioTracks.every(p=>p.volume===0));
 $('silence').click();assert.ok(!music.paused);
 assert.ok([gameMedia.field,gameMedia.trail,gameMedia.sand,gameMedia.forest].every(uri=>uri.startsWith('data:image/jpeg;base64,/9j/')));
 console.log('Embedded textures, audio levels, playback gating, mute and repeat cadence passed');
+const beforeTitle={...opening.from},startElapsed=s.elapsed;
+assert.ok(opening);frame(47);frame(103);
+assert.equal(s.elapsed,startElapsed);assert.ok(camera.view.enabled);
+save();assert.deepEqual(JSON.parse(localStorage.getItem(SAVE)).cameraView,beforeTitle);
+$('playGame').click();assert.ok(!opening&&!camera.view.enabled);assert.deepEqual(view,beforeTitle);
+assert.ok(scene.getObjectByName('Maantie'));
+const laneOffset=c=>Math.abs(nearRoad(c.position.x,c.position.z));
+traffic.setDensity(2);traffic.tick(.04,1);
+const vehicles=traffic.cars.children.filter(c=>c.visible);assert.ok(vehicles.length>=4);
+for(const c of vehicles)assert.ok(Math.abs(laneOffset(c)-1.57)<.08);
+const v0=vehicles[0],z0=v0.position.z;
+traffic.tick(.08,0);assert.equal(v0.position.z,z0);
+traffic.tick(.08,1);assert.notEqual(v0.position.z,z0);
+traffic.setDensity(0);traffic.tick(.08,1);assert.equal(traffic.cars.visible,false);
+traffic.setDensity(1);
+console.log('Opening, saved camera, stopped clock, asphalt and moving/paused traffic passed');
+$('cashButton').click();assert.ok(modal.open&&modal.innerHTML.includes('Metsätaival'));
+assert.ok(!/NaN|undefined/.test(modal.innerHTML));modal.close();
 const initialCash=s.cash;
+changeMode('line',null,{style:{...standard,arm:'steel'},from:lookup.get(3)});
+$('wirePas').click();assert.ok(isPas(cfg));assert.equal(lineRate(20),17);
+startView();mouse={x:625,y:350};previewDirty=false;
+showPlan(lineStart,{x:52,z:0},mouse);
+assert.ok(profileDraft.plan.edges.every(e=>e.pas));
+const beatCount=tick.playCount;
+frame(550);frame(900);assert.equal(tick.playCount,beatCount+2);
+const nightWire=previewColors.getX(0);
+$('wireAl').click();assert.equal(lineRate(20),13);
+clearPreview();showPlan(lineStart,{x:52,z:0},mouse);assert.ok(previewColors.getX(0)>nightWire);
+assert.ok(profileDraft.plan.edges.every(e=>!e.pas));
+cancelGesture();assert.ok(tick.paused);
+gesture={type:'line',moved:true,start:lookup.get(3)};mouse={x:625,y:350};
+frame(910);assert.equal(tick.playCount,beatCount+3);
+cancelGesture();changeMode('look',null,{style:{...standard,real:'straight',arm:'steel'}});assert.ok(tick.paused);last=0;previewStamp=0;
+console.log('Pointer deduplication, click-to-click and drag sounds, PAS previews and prices passed');
 function closedSurface(name,g){
  const p=g.attributes.position.array,idx=g.index.array,ids=[],v=new Map(),edges=new Map();
  for(let i=0;i<p.length;i+=3){
@@ -30,6 +66,16 @@ function closedSurface(name,g){
  }
  assert.equal(edges.size,0,'Open edges at '+name);
 }
+closedSurface('SDI-38',sdi38);
+assert.equal(sdi38.attributes.position.count,1490);
+for(const arm of ['wood','steel','side','double','kit','hook','pas','delta','vertical','strain','branch','suspension','cornerArm']){
+ const options={...standard,id:21,kind:'pole',arm,x:0,z:0,pole:arm==='suspension'?'pair':'wood',v:arm==='suspension'?45:20,ins:'sdi',mods:{sdiChains:[true,true,true]}};
+ const pole=makePole(options);
+ const heads=pole.children.filter(p=>p.geometry===sdi38);
+ assert.ok(heads.length>=3,arm+' SDI-38 '+heads.length);
+ for(const p of heads){assert.ok(!p.material.transparent&&p.material.depthWrite);assert.equal(p.material.side,T.DoubleSide)}
+}
+console.log('SDI-38 watertight mesh, depth writes and 13 arm configurations passed');
 const sampleRoot=new T.Group();
 for(const [key,count] of Object.entries({kelo:105584,cu:92404,pine:64098,cap:3702,tp:84476,disc:62080,stay:30568})){
  const item=fitting(sampleRoot,key,key==='disc'?fitting.glass:fitting.tp);
@@ -137,8 +183,26 @@ lighting('day',true);streetLights.tick(0);assert.ok(!streetLights.pool.some(l=>l
 chooseStudioTab('arm');changePart('arm','cornerArm');
 const details=studio.visual.root.children.map(o=>o.geometry?.userData.fitting);
 assert.equal(details.filter(k=>k==='roller').length,3);assert.equal(details.filter(k=>k==='disc').length,6);
-assert.ok(details.includes('elbow'));closeStudio();assert.equal(snapshot(),beforeEdits);
-openStudio(existing);changePart('arm','pas');closeStudio(true);
+assert.ok(details.includes('elbow'));
+for(const [direction,side] of [['left',-1],['right',1]]){
+ changePart('pull',direction);
+ const points=studio.visual.root.userData.hv;
+ const dx=points.map((v,i)=>v.x-[-1.2305,-.0905,1.2305][i]);
+ assert.ok(dx.every(d=>side*d>.2&&Math.abs(d-dx[0])<1e-5),direction);
+}
+changePart('phase','2');changePart('chain','sdi');
+assert.equal(phaseName(studio.draft,2),'SDI-38');assert.notEqual(phaseName(studio.draft,1),'SDI-38');
+closeStudio();assert.equal(snapshot(),beforeEdits);
+openStudio(existing);
+changePart('coating','pas');assert.ok(studio.wires.every(g=>g.children[0].material===pasMat));closeStudio(true);
+assert.ok(adj(3).every(e=>e.pas));assert.equal(lookup.get(3).real,existing.real);
+openStudio(lookup.get(3));changePart('coating','bare');closeStudio(true);
+assert.ok(adj(3).every(e=>!e.pas));assert.ok(adj(3).every(e=>spans.get(edgeKey(e)).children[0].material===cableMat));
+assert.ok(cableMat.color.r>.4&&cableMat.metalness>.5&&pasMat.color.r<.01&&pasMat.roughness>.65);
+undo();undo();assert.equal(snapshot(),beforeEdits);
+console.log('Mirrored roller angles, single-phase changes, new materials and rollback passed');
+
+openStudio(lookup.get(3));changePart('arm','pas');closeStudio(true);
 assert.ok(adj(3).every(e=>e.pas));undo();
 assert.equal(parts.get(3).root.userData.runs,0);
 changeMode('line',null,{style:{...standard,v:.23,mods:{amka:2}}});
@@ -190,6 +254,20 @@ for(const [i,[name,,kind,style]] of presets.entries()){
    const n={...spec};if(custom&&n.tx!=='tower')n.stays=[{type:'wire',dx:4.3,dz:-2.77,lift:6.5,leg:-1},{type:'prop',dx:-6,dz:-4.6,lift:6.8,leg:1}];
    const p=makeVisual(n);const data=describeModel(n,p.root);
    assert.ok(!/NaN|undefined|Infinity/.test(data.table+data.brief+phaseDrawing(p.root.userData.hv)),name);
+   if(!custom){
+     for(const detail of ['head','full']){
+       const fit=modelFrame(p.root,n,detail);
+       for(const aspect of [.62,1.25,2.4]){
+         const axis=V(.43,-.12,.91).normalize(),eye=new T.PerspectiveCamera(36,aspect,.05,110);
+         const d=fitModel(fit,axis,aspect);
+         eye.position.copy(fit.center).addScaledVector(axis,d);eye.lookAt(fit.center);eye.updateMatrixWorld(true);
+         for(const pt of fit.corners){
+           const uv=pt.clone().add(fit.center).project(eye);
+           assert.ok(Math.max(Math.abs(uv.x),Math.abs(uv.y))<.841&&Math.abs(uv.z)<1,name+' '+detail);
+         }
+       }
+     }
+   }
    assert.equal(p.hv.length,3);assert.ok(Number.isFinite(costOf(n)),name);assert.ok(!structureArt(n).includes('NaN'));
    for(const g of p.root.children)assert.ok(Number.isFinite(g.geometry.boundingSphere.radius));
    freeGroup(p.root);
