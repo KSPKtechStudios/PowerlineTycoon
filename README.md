@@ -13,7 +13,7 @@ Suomalainen sähköinfraan sijoittuva tycoon-hiekkalaatikkopeli. Suunnittele ja 
 - Muokkaa pylväsrakenteita pylväspajassa ja tallenna omia malleja.
 - Tarkastele verkkoa 3D-ympäristössä ja ota pelistä kuvia.
 
-## Kuvia pelistä
+## Kuvagalleria
 
 ![Powerline Tycoon – näkymä pelistä](screenshots/N%C3%A4ytt%C3%B6kuva%202026-12-19%20231555.png)
 ![Powerline Tycoon – näkymä pelistä](screenshots/N%C3%A4ytt%C3%B6kuva%202026-12-19%20231611.png)
