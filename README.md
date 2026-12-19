@@ -1,6 +1,6 @@
 # Powerline Tycoon
 
-Suomalainen sähköinfraan sijoittuva tycoon-hiekkalaatikkopeli. Suunnittele ja rakenna oma sähköverkkosi suomalaisessa 3D-maaseutumaisemassa.
+Suomalainen sähköinfraan sijoittuva tycoon-hiekkalaatikkopeli. Suunnittele ja rakenna oma sähköverkkosi, ja pidä huolta asiakkaiden energiansaannista. 
 
 ![Powerline Tycoon – näkymä pelistä](screenshots/N%C3%A4ytt%C3%B6kuva%202026-12-19%20231555.png)
 ![Powerline Tycoon – näkymä pelistä](screenshots/N%C3%A4ytt%C3%B6kuva%202026-12-19%20231611.png)
