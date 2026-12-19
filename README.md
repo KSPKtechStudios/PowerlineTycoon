@@ -21,5 +21,5 @@ Suomalainen sähköinfraan sijoittuva tycoon-hiekkalaatikkopeli. Suunnittele ja 
 ![Linjamaa – käsivarsi](screenshots/Linjamaa-arm.png)
 ![Linjamaa – eristin](screenshots/Linjamaa-disc.png)
 ![Linjamaa – orsi](screenshots/Linjamaa-tp.png)
-![Linjamaa P114](../Linjamaa-P114-1797714804307.png)
-![Linjamaa P118](../Linjamaa-P118-1797714741633.png)
+![Linjamaa P114](Linjamaa-P114-1797714804307.png)
+![Linjamaa P118](Linjamaa-P118-1797714741633.png)
